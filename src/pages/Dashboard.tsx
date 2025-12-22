@@ -4,6 +4,7 @@ import { Users, CheckCircle, Clock, AlertTriangle, Plus, Search } from 'lucide-r
 import { MainLayout } from '@/components/layout/MainLayout';
 import { StatsCard } from '@/components/dashboard/StatsCard';
 import { StudentCard } from '@/components/dashboard/StudentCard';
+import { DailyStudentReport } from '@/components/dashboard/DailyStudentReport';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -11,7 +12,7 @@ import { EnrollmentForm } from '@/components/forms/EnrollmentForm';
 import { useAppStore } from '@/stores/appStore';
 
 export default function Dashboard() {
-  const { students, tasks, removeStudent } = useAppStore();
+  const { students, tasks, monitoringEntries, removeStudent } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
 
@@ -83,10 +84,17 @@ export default function Dashboard() {
           />
         </div>
 
+        {/* Daily Student Report */}
+        <DailyStudentReport
+          students={students}
+          tasks={tasks}
+          monitoringEntries={monitoringEntries}
+        />
+
         {/* Students Section */}
         <div className="space-y-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="font-display text-xl font-semibold text-foreground">Students</h2>
+            <h2 className="font-display text-xl font-semibold text-foreground">All Students</h2>
             <div className="relative w-full max-w-xs">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
