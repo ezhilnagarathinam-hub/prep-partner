@@ -150,3 +150,52 @@ export interface Schedule {
   isApproved: boolean;
   approvedAt?: string;
 }
+
+// Test Platform Types
+export interface TestQuestion {
+  id: string;
+  questionText: string;
+  options: string[];
+  correctAnswer: number; // index of correct option
+  explanation: string;
+  subjectId?: string;
+  topicId?: string;
+  marks: number;
+}
+
+export interface Test {
+  id: string;
+  title: string;
+  description?: string;
+  examId?: string;
+  subjectId?: string;
+  questions: TestQuestion[];
+  totalMarks: number;
+  duration: number; // in minutes
+  createdAt: string;
+  answerKeyReleased: boolean;
+  pdfUrl?: string; // if uploaded as PDF
+  answerKeyPdfUrl?: string;
+}
+
+export interface StudentTestAttempt {
+  id: string;
+  testId: string;
+  studentId: string;
+  answers: Record<string, number>; // questionId -> selected option index
+  score: number;
+  maxScore: number;
+  timeTaken: number; // in minutes
+  attemptedAt: string;
+  isEvaluated: boolean;
+  subjectWiseAnalysis?: Record<string, { correct: number; total: number; percentage: number }>;
+}
+
+export interface TestAssignment {
+  id: string;
+  testId: string;
+  studentIds: string[];
+  assignedAt: string;
+  deadline?: string;
+  answerKeySent: boolean;
+}
