@@ -12,7 +12,11 @@ import {
   Subject,
   Topic,
   MicroTopic,
-  PinnedReminder
+  PinnedReminder,
+  Test,
+  TestQuestion,
+  StudentTestAttempt,
+  TestAssignment
 } from '@/types';
 
 interface AppState {
@@ -25,6 +29,9 @@ interface AppState {
   reports: Report[];
   exams: Exam[];
   pinnedReminders: PinnedReminder[];
+  tests: Test[];
+  testAttempts: StudentTestAttempt[];
+  testAssignments: TestAssignment[];
   
   // Form Builder Actions
   addFormField: (field: FormField) => void;
@@ -76,6 +83,17 @@ interface AppState {
   addPinnedReminder: (reminder: PinnedReminder) => void;
   resolvePinnedReminder: (id: string) => void;
   removePinnedReminder: (id: string) => void;
+  
+  // Test Platform Actions
+  addTest: (test: Test) => void;
+  updateTest: (id: string, data: Partial<Test>) => void;
+  removeTest: (id: string) => void;
+  releaseAnswerKey: (testId: string) => void;
+  addTestAssignment: (assignment: TestAssignment) => void;
+  updateTestAssignment: (id: string, data: Partial<TestAssignment>) => void;
+  sendAnswerKeyToAssignment: (assignmentId: string) => void;
+  addTestAttempt: (attempt: StudentTestAttempt) => void;
+  updateTestAttempt: (id: string, data: Partial<StudentTestAttempt>) => void;
 }
 
 const defaultFormFields: FormField[] = [
@@ -135,6 +153,9 @@ export const useAppStore = create<AppState>()(
       reports: [],
       exams: defaultExams,
       pinnedReminders: [],
+      tests: [],
+      testAttempts: [],
+      testAssignments: [],
 
       addFormField: (field) => set((state) => ({ 
         formFields: [...state.formFields, field] 
@@ -397,6 +418,53 @@ export const useAppStore = create<AppState>()(
 
       removePinnedReminder: (id) => set((state) => ({
         pinnedReminders: state.pinnedReminders.filter((r) => r.id !== id),
+      })),
+
+      // Test Platform Actions
+      addTest: (test) => set((state) => ({
+        tests: [...state.tests, test],
+      })),
+
+      updateTest: (id, data) => set((state) => ({
+        tests: state.tests.map((t) =>
+          t.id === id ? { ...t, ...data } : t
+        ),
+      })),
+
+      removeTest: (id) => set((state) => ({
+        tests: state.tests.filter((t) => t.id !== id),
+      })),
+
+      releaseAnswerKey: (testId) => set((state) => ({
+        tests: state.tests.map((t) =>
+          t.id === testId ? { ...t, answerKeyReleased: true } : t
+        ),
+      })),
+
+      addTestAssignment: (assignment) => set((state) => ({
+        testAssignments: [...state.testAssignments, assignment],
+      })),
+
+      updateTestAssignment: (id, data) => set((state) => ({
+        testAssignments: state.testAssignments.map((a) =>
+          a.id === id ? { ...a, ...data } : a
+        ),
+      })),
+
+      sendAnswerKeyToAssignment: (assignmentId) => set((state) => ({
+        testAssignments: state.testAssignments.map((a) =>
+          a.id === assignmentId ? { ...a, answerKeySent: true } : a
+        ),
+      })),
+
+      addTestAttempt: (attempt) => set((state) => ({
+        testAttempts: [...state.testAttempts, attempt],
+      })),
+
+      updateTestAttempt: (id, data) => set((state) => ({
+        testAttempts: state.testAttempts.map((a) =>
+          a.id === id ? { ...a, ...data } : a
+        ),
       })),
     }),
     {

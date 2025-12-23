@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Students', href: '/students', icon: Users },
-  { name: 'Form Builder', href: '/form-builder', icon: ClipboardList },
+  { name: 'Test Platform', href: '/test-platform', icon: ClipboardList },
   { name: 'Reports', href: '/reports', icon: FileText },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];

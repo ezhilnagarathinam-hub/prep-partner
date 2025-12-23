@@ -6,7 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 import StudentPortal from "./pages/StudentPortal";
 import Students from "./pages/Students";
-import FormBuilder from "./pages/FormBuilder";
+import TestPlatform from "./pages/TestPlatform";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
@@ -23,7 +23,7 @@ const App = () => (
           <Route path="/" element={<Dashboard />} />
           <Route path="/student/:id" element={<StudentPortal />} />
           <Route path="/students" element={<Students />} />
-          <Route path="/form-builder" element={<FormBuilder />} />
+          <Route path="/test-platform" element={<TestPlatform />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
