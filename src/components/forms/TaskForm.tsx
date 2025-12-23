@@ -6,105 +6,323 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 
 interface TaskFormProps {
   studentId: string;
   onSuccess?: () => void;
 }
 
+interface TaskItem {
+  id: string;
+  title: string;
+  description: string;
+  estimatedTime: number;
+  subjectId: string;
+  topicId: string;
+  microTopicId: string;
+}
+
 export function TaskForm({ studentId, onSuccess }: TaskFormProps) {
-  const { addTask } = useAppStore();
-  const [formData, setFormData] = useState({
+  const { addTask, students, exams } = useAppStore();
+  const student = students.find(s => s.id === studentId);
+  const exam = exams.find(e => e.id === student?.examId);
+
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
+  const [tasks, setTasks] = useState<TaskItem[]>([{
+    id: crypto.randomUUID(),
     title: '',
     description: '',
-    deadline: '',
-    priority: 'medium' as 'low' | 'medium' | 'high',
-  });
+    estimatedTime: 30,
+    subjectId: '',
+    topicId: '',
+    microTopicId: '',
+  }]);
+
+  const addTaskItem = () => {
+    setTasks([...tasks, {
+      id: crypto.randomUUID(),
+      title: '',
+      description: '',
+      estimatedTime: 30,
+      subjectId: '',
+      topicId: '',
+      microTopicId: '',
+    }]);
+  };
+
+  const removeTaskItem = (id: string) => {
+    if (tasks.length > 1) {
+      setTasks(tasks.filter(t => t.id !== id));
+    }
+  };
+
+  const updateTaskItem = (id: string, field: keyof TaskItem, value: string | number) => {
+    setTasks(tasks.map(t => t.id === id ? { ...t, [field]: value } : t));
+  };
+
+  const getSubjects = () => exam?.subjects || [];
+  
+  const getTopics = (subjectId: string) => {
+    const subject = exam?.subjects.find(s => s.id === subjectId);
+    return subject?.topics || [];
+  };
+
+  const getMicroTopics = (subjectId: string, topicId: string) => {
+    const subject = exam?.subjects.find(s => s.id === subjectId);
+    const topic = subject?.topics.find(t => t.id === topicId);
+    return topic?.microTopics || [];
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.title || !formData.deadline) {
-      toast.error('Please fill in title and deadline');
+    if (!scheduleDate || !deadline) {
+      toast.error('Please fill in schedule date and deadline');
       return;
     }
 
-    addTask({
-      id: crypto.randomUUID(),
-      studentId,
-      title: formData.title,
-      description: formData.description,
-      deadline: formData.deadline,
-      status: 'pending',
-      priority: formData.priority,
-      createdAt: new Date().toISOString(),
+    const validTasks = tasks.filter(t => t.title.trim());
+    if (validTasks.length === 0) {
+      toast.error('Please add at least one task with a title');
+      return;
+    }
+
+    const scheduleGroupId = crypto.randomUUID();
+
+    validTasks.forEach(task => {
+      addTask({
+        id: crypto.randomUUID(),
+        studentId,
+        title: task.title,
+        description: task.description,
+        deadline,
+        status: 'pending',
+        priority,
+        createdAt: new Date().toISOString(),
+        examId: student?.examId,
+        subjectId: task.subjectId || undefined,
+        topicId: task.topicId || undefined,
+        microTopicId: task.microTopicId || undefined,
+        scheduleDate,
+        estimatedTime: task.estimatedTime,
+        isPinned: false,
+        scheduleGroupId,
+      });
     });
 
-    toast.success('Task created successfully!');
-    setFormData({ title: '', description: '', deadline: '', priority: 'medium' });
+    toast.success(`${validTasks.length} task(s) created successfully!`);
     onSuccess?.();
   };
 
+  const copyToWhatsApp = () => {
+    const scheduleText = generateScheduleText();
+    navigator.clipboard.writeText(scheduleText);
+    toast.success('Schedule copied! Paste in WhatsApp');
+  };
+
+  const generateScheduleText = () => {
+    let text = `📅 *Schedule for ${new Date(scheduleDate).toLocaleDateString()}*\n`;
+    text += `Student: ${student?.name}\n\n`;
+    
+    tasks.forEach((task, index) => {
+      if (task.title) {
+        text += `${index + 1}. ${task.title}\n`;
+        if (task.description) text += `   📝 ${task.description}\n`;
+        text += `   ⏱️ ${task.estimatedTime} mins\n`;
+        const subject = exam?.subjects.find(s => s.id === task.subjectId);
+        if (subject) text += `   📚 ${subject.name}\n`;
+        text += '\n';
+      }
+    });
+
+    text += `\n⏰ Deadline: ${new Date(deadline).toLocaleDateString()}`;
+    text += `\n🎯 Priority: ${priority.toUpperCase()}`;
+    
+    return text;
+  };
+
+  const totalTime = tasks.reduce((acc, t) => acc + t.estimatedTime, 0);
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="title">Task Title *</Label>
-        <Input
-          id="title"
-          placeholder="Enter task title"
-          value={formData.title}
-          onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
-          className="bg-muted/50"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
-        <Textarea
-          id="description"
-          placeholder="Enter task description"
-          value={formData.description}
-          onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-          className="bg-muted/50"
-          rows={3}
-        />
-      </div>
-
+    <form onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="deadline">Deadline *</Label>
+          <Label htmlFor="scheduleDate">Schedule Date *</Label>
           <Input
-            id="deadline"
+            id="scheduleDate"
             type="date"
-            value={formData.deadline}
-            onChange={(e) => setFormData((prev) => ({ ...prev, deadline: e.target.value }))}
+            value={scheduleDate}
+            onChange={(e) => setScheduleDate(e.target.value)}
             className="bg-muted/50"
           />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="priority">Priority</Label>
-          <Select
-            value={formData.priority}
-            onValueChange={(value: 'low' | 'medium' | 'high') =>
-              setFormData((prev) => ({ ...prev, priority: value }))
-            }
-          >
-            <SelectTrigger className="bg-muted/50">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="low">Low</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="high">High</SelectItem>
-            </SelectContent>
-          </Select>
+          <Label htmlFor="deadline">Deadline *</Label>
+          <Input
+            id="deadline"
+            type="date"
+            value={deadline}
+            onChange={(e) => setDeadline(e.target.value)}
+            className="bg-muted/50"
+          />
         </div>
       </div>
 
-      <Button type="submit" className="w-full">
-        Create Task
-      </Button>
+      <div className="space-y-2">
+        <Label htmlFor="priority">Priority</Label>
+        <Select
+          value={priority}
+          onValueChange={(value: 'low' | 'medium' | 'high') => setPriority(value)}
+        >
+          <SelectTrigger className="bg-muted/50">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="low">Low</SelectItem>
+            <SelectItem value="medium">Medium</SelectItem>
+            <SelectItem value="high">High</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <Label className="text-base font-semibold">Tasks ({tasks.length})</Label>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Total: {totalTime} mins</span>
+          </div>
+        </div>
+
+        {tasks.map((task, index) => (
+          <div key={task.id} className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-muted-foreground">Task {index + 1}</span>
+              {tasks.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeTaskItem(task.id)}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )}
+            </div>
+
+            <Input
+              placeholder="Task title *"
+              value={task.title}
+              onChange={(e) => updateTaskItem(task.id, 'title', e.target.value)}
+              className="bg-background"
+            />
+
+            <Textarea
+              placeholder="Description (optional)"
+              value={task.description}
+              onChange={(e) => updateTaskItem(task.id, 'description', e.target.value)}
+              className="bg-background"
+              rows={2}
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Subject</Label>
+                <Select
+                  value={task.subjectId}
+                  onValueChange={(v) => {
+                    updateTaskItem(task.id, 'subjectId', v);
+                    updateTaskItem(task.id, 'topicId', '');
+                    updateTaskItem(task.id, 'microTopicId', '');
+                  }}
+                >
+                  <SelectTrigger className="bg-background">
+                    <SelectValue placeholder="Select" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getSubjects().map((subject) => (
+                      <SelectItem key={subject.id} value={subject.id}>{subject.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Estimated Time (mins)</Label>
+                <Input
+                  type="number"
+                  min={5}
+                  step={5}
+                  value={task.estimatedTime}
+                  onChange={(e) => updateTaskItem(task.id, 'estimatedTime', Number(e.target.value))}
+                  className="bg-background"
+                />
+              </div>
+            </div>
+
+            {task.subjectId && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Topic</Label>
+                  <Select
+                    value={task.topicId}
+                    onValueChange={(v) => {
+                      updateTaskItem(task.id, 'topicId', v);
+                      updateTaskItem(task.id, 'microTopicId', '');
+                    }}
+                  >
+                    <SelectTrigger className="bg-background">
+                      <SelectValue placeholder="Select" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getTopics(task.subjectId).map((topic) => (
+                        <SelectItem key={topic.id} value={topic.id}>{topic.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {task.topicId && getMicroTopics(task.subjectId, task.topicId).length > 0 && (
+                  <div className="space-y-1">
+                    <Label className="text-xs">Micro Topic</Label>
+                    <Select
+                      value={task.microTopicId}
+                      onValueChange={(v) => updateTaskItem(task.id, 'microTopicId', v)}
+                    >
+                      <SelectTrigger className="bg-background">
+                        <SelectValue placeholder="Select" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getMicroTopics(task.subjectId, task.topicId).map((mt) => (
+                          <SelectItem key={mt.id} value={mt.id}>{mt.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+
+        <Button type="button" variant="outline" className="w-full" onClick={addTaskItem}>
+          <Plus className="mr-2 h-4 w-4" />
+          Add Another Task
+        </Button>
+      </div>
+
+      <div className="flex gap-2 pt-2">
+        <Button type="submit" className="flex-1">
+          Create Schedule
+        </Button>
+        <Button type="button" variant="outline" onClick={copyToWhatsApp}>
+          <Copy className="h-4 w-4" />
+        </Button>
+      </div>
     </form>
   );
 }

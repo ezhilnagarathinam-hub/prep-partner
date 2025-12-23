@@ -1,6 +1,19 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { FormField, Student, Task, MonitoringEntry, TestResult, SyllabusItem, Report } from '@/types';
+import { 
+  FormField, 
+  Student, 
+  Task, 
+  MonitoringEntry, 
+  TestResult, 
+  SyllabusItem, 
+  Report,
+  Exam,
+  Subject,
+  Topic,
+  MicroTopic,
+  PinnedReminder
+} from '@/types';
 
 interface AppState {
   formFields: FormField[];
@@ -10,6 +23,8 @@ interface AppState {
   testResults: TestResult[];
   syllabusItems: SyllabusItem[];
   reports: Report[];
+  exams: Exam[];
+  pinnedReminders: PinnedReminder[];
   
   // Form Builder Actions
   addFormField: (field: FormField) => void;
@@ -21,11 +36,13 @@ interface AppState {
   addStudent: (student: Student) => void;
   updateStudent: (id: string, data: Partial<Student>) => void;
   removeStudent: (id: string) => void;
+  updateStudentTimeSlot: (studentId: string, date: string, hours: number) => void;
   
   // Task Actions
   addTask: (task: Task) => void;
   updateTask: (id: string, data: Partial<Task>) => void;
   removeTask: (id: string) => void;
+  toggleTaskPin: (id: string, note?: string) => void;
   
   // Monitoring Actions
   addMonitoringEntry: (entry: MonitoringEntry) => void;
@@ -36,10 +53,29 @@ interface AppState {
   // Syllabus Actions
   addSyllabusItem: (item: SyllabusItem) => void;
   updateSyllabusItem: (id: string, data: Partial<SyllabusItem>) => void;
+  initializeSyllabusForStudent: (studentId: string, examId: string) => void;
   
   // Report Actions
   addReport: (report: Report) => void;
   updateReport: (id: string, data: Partial<Report>) => void;
+  
+  // Exam Configuration Actions
+  addExam: (exam: Exam) => void;
+  updateExam: (id: string, data: Partial<Exam>) => void;
+  removeExam: (id: string) => void;
+  addSubject: (examId: string, subject: Subject) => void;
+  updateSubject: (examId: string, subjectId: string, data: Partial<Subject>) => void;
+  removeSubject: (examId: string, subjectId: string) => void;
+  addTopic: (examId: string, subjectId: string, topic: Topic) => void;
+  updateTopic: (examId: string, subjectId: string, topicId: string, data: Partial<Topic>) => void;
+  removeTopic: (examId: string, subjectId: string, topicId: string) => void;
+  addMicroTopic: (examId: string, subjectId: string, topicId: string, microTopic: MicroTopic) => void;
+  removeMicroTopic: (examId: string, subjectId: string, topicId: string, microTopicId: string) => void;
+  
+  // Pinned Reminders
+  addPinnedReminder: (reminder: PinnedReminder) => void;
+  resolvePinnedReminder: (id: string) => void;
+  removePinnedReminder: (id: string) => void;
 }
 
 const defaultFormFields: FormField[] = [
@@ -47,13 +83,49 @@ const defaultFormFields: FormField[] = [
   { id: '2', label: 'Email', type: 'email', required: true, placeholder: 'Enter email address' },
   { id: '3', label: 'Phone', type: 'phone', required: true, placeholder: 'Enter phone number' },
   { id: '4', label: 'Date of Birth', type: 'date', required: false },
-  { id: '5', label: 'Course', type: 'select', required: true, options: ['UPSC', 'SSC', 'Banking', 'Railways', 'State PSC'] },
-  { id: '6', label: 'Address', type: 'textarea', required: false, placeholder: 'Enter address' },
+  { id: '5', label: 'Address', type: 'textarea', required: false, placeholder: 'Enter address' },
+];
+
+const defaultExams: Exam[] = [
+  {
+    id: 'upsc',
+    name: 'UPSC',
+    description: 'Union Public Service Commission',
+    subjects: [
+      {
+        id: 'upsc-gs1',
+        name: 'General Studies 1',
+        examId: 'upsc',
+        topics: [
+          { id: 'upsc-gs1-history', name: 'History', subjectId: 'upsc-gs1', microTopics: [] },
+          { id: 'upsc-gs1-geography', name: 'Geography', subjectId: 'upsc-gs1', microTopics: [] },
+        ]
+      }
+    ]
+  },
+  {
+    id: 'tnpsc',
+    name: 'TNPSC',
+    description: 'Tamil Nadu Public Service Commission',
+    subjects: []
+  },
+  {
+    id: 'ssc',
+    name: 'SSC',
+    description: 'Staff Selection Commission',
+    subjects: []
+  },
+  {
+    id: 'banking',
+    name: 'Banking',
+    description: 'Bank PO/Clerk Exams',
+    subjects: []
+  }
 ];
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       formFields: defaultFormFields,
       students: [],
       tasks: [],
@@ -61,6 +133,8 @@ export const useAppStore = create<AppState>()(
       testResults: [],
       syllabusItems: [],
       reports: [],
+      exams: defaultExams,
+      pinnedReminders: [],
 
       addFormField: (field) => set((state) => ({ 
         formFields: [...state.formFields, field] 
@@ -92,6 +166,19 @@ export const useAppStore = create<AppState>()(
         students: state.students.filter((s) => s.id !== id),
       })),
 
+      updateStudentTimeSlot: (studentId, date, hours) => set((state) => ({
+        students: state.students.map((s) => {
+          if (s.id !== studentId) return s;
+          const existingSlotIndex = s.timeSlots.findIndex(ts => ts.date === date);
+          if (existingSlotIndex >= 0) {
+            const newSlots = [...s.timeSlots];
+            newSlots[existingSlotIndex] = { ...newSlots[existingSlotIndex], availableHours: hours };
+            return { ...s, timeSlots: newSlots };
+          }
+          return { ...s, timeSlots: [...s.timeSlots, { date, availableHours: hours }] };
+        }),
+      })),
+
       addTask: (task) => set((state) => ({
         tasks: [...state.tasks, task],
       })),
@@ -104,6 +191,12 @@ export const useAppStore = create<AppState>()(
       
       removeTask: (id) => set((state) => ({
         tasks: state.tasks.filter((t) => t.id !== id),
+      })),
+
+      toggleTaskPin: (id, note) => set((state) => ({
+        tasks: state.tasks.map((t) =>
+          t.id === id ? { ...t, isPinned: !t.isPinned, pinnedNote: note || t.pinnedNote } : t
+        ),
       })),
 
       addMonitoringEntry: (entry) => set((state) => ({
@@ -124,6 +217,29 @@ export const useAppStore = create<AppState>()(
         ),
       })),
 
+      initializeSyllabusForStudent: (studentId, examId) => {
+        const exam = get().exams.find(e => e.id === examId);
+        if (!exam) return;
+        
+        const syllabusItems: SyllabusItem[] = [];
+        exam.subjects.forEach(subject => {
+          subject.topics.forEach(topic => {
+            syllabusItems.push({
+              id: crypto.randomUUID(),
+              studentId,
+              topic: topic.name,
+              subject: subject.name,
+              status: 'not-started',
+              completionPercentage: 0
+            });
+          });
+        });
+        
+        set((state) => ({
+          syllabusItems: [...state.syllabusItems, ...syllabusItems]
+        }));
+      },
+
       addReport: (report) => set((state) => ({
         reports: [...state.reports, report],
       })),
@@ -132,6 +248,155 @@ export const useAppStore = create<AppState>()(
         reports: state.reports.map((r) =>
           r.id === id ? { ...r, ...data } : r
         ),
+      })),
+
+      // Exam Configuration
+      addExam: (exam) => set((state) => ({
+        exams: [...state.exams, exam],
+      })),
+      
+      updateExam: (id, data) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === id ? { ...e, ...data } : e
+        ),
+      })),
+      
+      removeExam: (id) => set((state) => ({
+        exams: state.exams.filter((e) => e.id !== id),
+      })),
+
+      addSubject: (examId, subject) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId ? { ...e, subjects: [...e.subjects, subject] } : e
+        ),
+      })),
+
+      updateSubject: (examId, subjectId, data) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId
+            ? {
+                ...e,
+                subjects: e.subjects.map((s) =>
+                  s.id === subjectId ? { ...s, ...data } : s
+                ),
+              }
+            : e
+        ),
+      })),
+
+      removeSubject: (examId, subjectId) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId
+            ? { ...e, subjects: e.subjects.filter((s) => s.id !== subjectId) }
+            : e
+        ),
+      })),
+
+      addTopic: (examId, subjectId, topic) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId
+            ? {
+                ...e,
+                subjects: e.subjects.map((s) =>
+                  s.id === subjectId ? { ...s, topics: [...s.topics, topic] } : s
+                ),
+              }
+            : e
+        ),
+      })),
+
+      updateTopic: (examId, subjectId, topicId, data) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId
+            ? {
+                ...e,
+                subjects: e.subjects.map((s) =>
+                  s.id === subjectId
+                    ? {
+                        ...s,
+                        topics: s.topics.map((t) =>
+                          t.id === topicId ? { ...t, ...data } : t
+                        ),
+                      }
+                    : s
+                ),
+              }
+            : e
+        ),
+      })),
+
+      removeTopic: (examId, subjectId, topicId) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId
+            ? {
+                ...e,
+                subjects: e.subjects.map((s) =>
+                  s.id === subjectId
+                    ? { ...s, topics: s.topics.filter((t) => t.id !== topicId) }
+                    : s
+                ),
+              }
+            : e
+        ),
+      })),
+
+      addMicroTopic: (examId, subjectId, topicId, microTopic) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId
+            ? {
+                ...e,
+                subjects: e.subjects.map((s) =>
+                  s.id === subjectId
+                    ? {
+                        ...s,
+                        topics: s.topics.map((t) =>
+                          t.id === topicId
+                            ? { ...t, microTopics: [...t.microTopics, microTopic] }
+                            : t
+                        ),
+                      }
+                    : s
+                ),
+              }
+            : e
+        ),
+      })),
+
+      removeMicroTopic: (examId, subjectId, topicId, microTopicId) => set((state) => ({
+        exams: state.exams.map((e) =>
+          e.id === examId
+            ? {
+                ...e,
+                subjects: e.subjects.map((s) =>
+                  s.id === subjectId
+                    ? {
+                        ...s,
+                        topics: s.topics.map((t) =>
+                          t.id === topicId
+                            ? { ...t, microTopics: t.microTopics.filter((mt) => mt.id !== microTopicId) }
+                            : t
+                        ),
+                      }
+                    : s
+                ),
+              }
+            : e
+        ),
+      })),
+
+      // Pinned Reminders
+      addPinnedReminder: (reminder) => set((state) => ({
+        pinnedReminders: [...state.pinnedReminders, reminder],
+      })),
+
+      resolvePinnedReminder: (id) => set((state) => ({
+        pinnedReminders: state.pinnedReminders.map((r) =>
+          r.id === id ? { ...r, isResolved: true } : r
+        ),
+      })),
+
+      removePinnedReminder: (id) => set((state) => ({
+        pinnedReminders: state.pinnedReminders.filter((r) => r.id !== id),
       })),
     }),
     {
