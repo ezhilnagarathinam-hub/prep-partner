@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, CheckCircle, Clock, AlertTriangle, Plus, Search } from 'lucide-react';
+import { Users, CheckCircle, Clock, AlertTriangle, Plus, Search, Pin } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { StatsCard } from '@/components/dashboard/StatsCard';
 import { StudentCard } from '@/components/dashboard/StudentCard';
@@ -10,9 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { EnrollmentForm } from '@/components/forms/EnrollmentForm';
 import { useAppStore } from '@/stores/appStore';
+import { differenceInDays, isToday, parseISO, startOfDay } from 'date-fns';
+import { PinnedRemindersPanel } from '@/components/dashboard/PinnedRemindersPanel';
 
 export default function Dashboard() {
-  const { students, tasks, monitoringEntries, removeStudent } = useAppStore();
+  const { students, tasks, monitoringEntries, removeStudent, pinnedReminders } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
 
@@ -22,10 +24,35 @@ export default function Dashboard() {
       student.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const today = startOfDay(new Date());
+
+  // Calculate student-based stats
+  const getStudentStatus = (studentId: string) => {
+    const studentTasks = tasks.filter(t => t.studentId === studentId);
+    if (studentTasks.length === 0) return 'no-tasks';
+    
+    const completedTasks = studentTasks.filter(t => t.status === 'completed');
+    const pendingTasks = studentTasks.filter(t => t.status === 'pending' || t.status === 'in-progress');
+    const overdueTasks = studentTasks.filter(t => {
+      if (t.status === 'completed') return false;
+      const deadline = parseISO(t.deadline);
+      return differenceInDays(today, deadline) > 3;
+    });
+
+    if (overdueTasks.length > 0) return 'overdue';
+    if (completedTasks.length === studentTasks.length) return 'completed';
+    if (pendingTasks.length > 0) return 'pending';
+    return 'no-tasks';
+  };
+
+  const completedStudents = students.filter(s => getStudentStatus(s.id) === 'completed').length;
+  const pendingStudents = students.filter(s => getStudentStatus(s.id) === 'pending').length;
+  const overdueStudents = students.filter(s => getStudentStatus(s.id) === 'overdue').length;
   const activeStudents = students.filter((s) => s.status === 'active').length;
-  const completedTasks = tasks.filter((t) => t.status === 'completed').length;
-  const pendingTasks = tasks.filter((t) => t.status === 'pending' || t.status === 'in-progress').length;
-  const overdueTasks = tasks.filter((t) => t.status === 'overdue').length;
+
+  // Pinned tasks across all students
+  const pinnedTasks = tasks.filter(t => t.isPinned);
+  const unresolvedReminders = pinnedReminders.filter(r => !r.isResolved);
 
   return (
     <MainLayout>
@@ -54,7 +81,7 @@ export default function Dashboard() {
           </Dialog>
         </div>
 
-        {/* Stats Grid */}
+        {/* Stats Grid - Student Based */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatsCard
             title="Total Students"
@@ -64,25 +91,36 @@ export default function Dashboard() {
             variant="primary"
           />
           <StatsCard
-            title="Completed Tasks"
-            value={completedTasks}
+            title="Students Completed"
+            value={completedStudents}
+            subtitle="All tasks done"
             icon={<CheckCircle className="h-6 w-6" />}
             variant="success"
-            trend={{ value: 12, isPositive: true }}
           />
           <StatsCard
-            title="Pending Tasks"
-            value={pendingTasks}
+            title="Students Pending"
+            value={pendingStudents}
+            subtitle="Tasks in progress"
             icon={<Clock className="h-6 w-6" />}
             variant="warning"
           />
           <StatsCard
-            title="Overdue Tasks"
-            value={overdueTasks}
+            title="Overdue (>3 days)"
+            value={overdueStudents}
+            subtitle="Needs attention"
             icon={<AlertTriangle className="h-6 w-6" />}
             variant="default"
           />
         </div>
+
+        {/* Pinned Reminders Section */}
+        {(pinnedTasks.length > 0 || unresolvedReminders.length > 0) && (
+          <PinnedRemindersPanel 
+            pinnedTasks={pinnedTasks} 
+            reminders={unresolvedReminders}
+            students={students}
+          />
+        )}
 
         {/* Daily Student Report */}
         <DailyStudentReport

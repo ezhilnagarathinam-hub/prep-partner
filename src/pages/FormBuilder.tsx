@@ -65,6 +65,8 @@ export default function FormBuilder() {
     date: 'Date',
     select: 'Dropdown',
     textarea: 'Text Area',
+    number: 'Number',
+    time: 'Time',
   };
 
   return (

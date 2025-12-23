@@ -1,10 +1,19 @@
 export interface FormField {
   id: string;
   label: string;
-  type: 'text' | 'email' | 'phone' | 'date' | 'select' | 'textarea';
+  type: 'text' | 'email' | 'phone' | 'date' | 'select' | 'textarea' | 'number' | 'time';
   required: boolean;
   options?: string[];
   placeholder?: string;
+}
+
+export interface StudentTimeSlot {
+  date: string;
+  availableHours: number;
+  wakeUpTime?: string;
+  sleepTime?: string;
+  workTime?: string;
+  freeTime?: string;
 }
 
 export interface Student {
@@ -16,6 +25,22 @@ export interface Student {
   status: 'active' | 'completed' | 'on-hold';
   formData: Record<string, string>;
   avatar?: string;
+  // Enhanced fields
+  category: 'full-time' | 'coaching' | 'working-professional';
+  examId?: string;
+  potentialLevel: 'beginner' | 'intermediate' | 'advanced';
+  defaultAvailableHours: number;
+  wakeUpTime: string;
+  sleepTime: string;
+  workStartTime?: string;
+  workEndTime?: string;
+  freeTimeHours: number;
+  materials: Record<string, string>; // subject -> material
+  favoriteSubjects: string[];
+  weakSubjects: string[];
+  prioritySubjects: string[];
+  optionalSubject?: string;
+  timeSlots: StudentTimeSlot[];
 }
 
 export interface Task {
@@ -28,6 +53,17 @@ export interface Task {
   priority: 'low' | 'medium' | 'high';
   createdAt: string;
   completedAt?: string;
+  // Enhanced fields
+  examId?: string;
+  subjectId?: string;
+  topicId?: string;
+  microTopicId?: string;
+  scheduleDate: string;
+  estimatedTime: number; // in minutes
+  actualTime?: number;
+  isPinned: boolean;
+  pinnedNote?: string;
+  scheduleGroupId?: string; // to group multiple tasks in one schedule
 }
 
 export interface MonitoringEntry {
@@ -38,6 +74,7 @@ export interface MonitoringEntry {
   status: string;
   notes: string;
   mood?: 'excellent' | 'good' | 'neutral' | 'struggling' | 'critical';
+  hoursWorked?: number;
 }
 
 export interface TestResult {
@@ -66,4 +103,50 @@ export interface Report {
   aiAnalysis: string;
   ppmReview: string;
   status: 'draft' | 'pending-approval' | 'approved';
+}
+
+// Exam Configuration Types
+export interface MicroTopic {
+  id: string;
+  name: string;
+  topicId: string;
+}
+
+export interface Topic {
+  id: string;
+  name: string;
+  subjectId: string;
+  microTopics: MicroTopic[];
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  examId: string;
+  topics: Topic[];
+}
+
+export interface Exam {
+  id: string;
+  name: string;
+  description?: string;
+  subjects: Subject[];
+}
+
+export interface PinnedReminder {
+  id: string;
+  studentId: string;
+  taskId?: string;
+  note: string;
+  createdAt: string;
+  isResolved: boolean;
+}
+
+export interface Schedule {
+  id: string;
+  studentId: string;
+  date: string;
+  tasks: Task[];
+  isApproved: boolean;
+  approvedAt?: string;
 }
