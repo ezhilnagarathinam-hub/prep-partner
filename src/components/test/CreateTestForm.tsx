@@ -126,12 +126,12 @@ export function CreateTestForm({ onClose }: CreateTestFormProps) {
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label>Exam (Optional)</Label>
-          <Select value={examId} onValueChange={setExamId}>
+          <Select value={examId || "none"} onValueChange={(val) => setExamId(val === "none" ? "" : val)}>
             <SelectTrigger>
               <SelectValue placeholder="Select exam" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">None</SelectItem>
+              <SelectItem value="none">None</SelectItem>
               {exams.map(exam => (
                 <SelectItem key={exam.id} value={exam.id}>{exam.name}</SelectItem>
               ))}
@@ -140,12 +140,12 @@ export function CreateTestForm({ onClose }: CreateTestFormProps) {
         </div>
         <div className="space-y-2">
           <Label>Subject (Optional)</Label>
-          <Select value={subjectId} onValueChange={setSubjectId} disabled={!examId}>
+          <Select value={subjectId || "none"} onValueChange={(val) => setSubjectId(val === "none" ? "" : val)} disabled={!examId}>
             <SelectTrigger>
               <SelectValue placeholder="Select subject" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">None</SelectItem>
+              <SelectItem value="none">None</SelectItem>
               {subjects.map(subject => (
                 <SelectItem key={subject.id} value={subject.id}>{subject.name}</SelectItem>
               ))}
