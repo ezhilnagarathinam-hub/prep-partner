@@ -104,7 +104,7 @@ export function TestResultEntry({ test, onClose }: TestResultEntryProps) {
             </SelectTrigger>
             <SelectContent>
               {assignedStudents.length === 0 ? (
-                <SelectItem value="" disabled>No students assigned</SelectItem>
+                <div className="px-2 py-1.5 text-sm text-muted-foreground">No students assigned</div>
               ) : (
                 assignedStudents.map(student => (
                   <SelectItem key={student.id} value={student.id}>
