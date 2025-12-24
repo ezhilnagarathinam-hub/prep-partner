@@ -14,7 +14,465 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      languages: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      offline_corrections: {
+        Row: {
+          accuracy_percentage: number | null
+          answer_sheet_url: string | null
+          comparison_results: Json | null
+          created_at: string
+          extracted_answers: Json | null
+          id: string
+          marks_obtained: number | null
+          processing_status: string | null
+          student_id: string
+          test_paper_id: string | null
+        }
+        Insert: {
+          accuracy_percentage?: number | null
+          answer_sheet_url?: string | null
+          comparison_results?: Json | null
+          created_at?: string
+          extracted_answers?: Json | null
+          id?: string
+          marks_obtained?: number | null
+          processing_status?: string | null
+          student_id: string
+          test_paper_id?: string | null
+        }
+        Update: {
+          accuracy_percentage?: number | null
+          answer_sheet_url?: string | null
+          comparison_results?: Json | null
+          created_at?: string
+          extracted_answers?: Json | null
+          id?: string
+          marks_obtained?: number | null
+          processing_status?: string | null
+          student_id?: string
+          test_paper_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offline_corrections_test_paper_id_fkey"
+            columns: ["test_paper_id"]
+            isOneToOne: false
+            referencedRelation: "test_papers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdf_uploads: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          error_message: string | null
+          extracted_questions: Json | null
+          file_name: string
+          file_url: string | null
+          id: string
+          processing_status: string | null
+          updated_at: string
+          upload_type: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          extracted_questions?: Json | null
+          file_name: string
+          file_url?: string | null
+          id?: string
+          processing_status?: string | null
+          updated_at?: string
+          upload_type?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          extracted_questions?: Json | null
+          file_name?: string
+          file_url?: string | null
+          id?: string
+          processing_status?: string | null
+          updated_at?: string
+          upload_type?: string | null
+        }
+        Relationships: []
+      }
+      question_bank: {
+        Row: {
+          approval_status: Database["public"]["Enums"]["approval_status"]
+          approved_at: string | null
+          approved_by: string | null
+          correct_answer: string | null
+          created_at: string
+          created_by: string | null
+          difficulty: string | null
+          exam_id: string | null
+          explanation: string | null
+          explanation_secondary: string | null
+          id: string
+          marks: number
+          micro_topic: string | null
+          negative_marks: number | null
+          options: Json | null
+          primary_language_id: string | null
+          question_text: string
+          question_text_secondary: string | null
+          question_type: Database["public"]["Enums"]["question_type"]
+          rejection_reason: string | null
+          secondary_language_id: string | null
+          source: string | null
+          source_reference: string | null
+          subject_id: string | null
+          topic: string | null
+          updated_at: string
+        }
+        Insert: {
+          approval_status?: Database["public"]["Enums"]["approval_status"]
+          approved_at?: string | null
+          approved_by?: string | null
+          correct_answer?: string | null
+          created_at?: string
+          created_by?: string | null
+          difficulty?: string | null
+          exam_id?: string | null
+          explanation?: string | null
+          explanation_secondary?: string | null
+          id?: string
+          marks?: number
+          micro_topic?: string | null
+          negative_marks?: number | null
+          options?: Json | null
+          primary_language_id?: string | null
+          question_text: string
+          question_text_secondary?: string | null
+          question_type?: Database["public"]["Enums"]["question_type"]
+          rejection_reason?: string | null
+          secondary_language_id?: string | null
+          source?: string | null
+          source_reference?: string | null
+          subject_id?: string | null
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          approval_status?: Database["public"]["Enums"]["approval_status"]
+          approved_at?: string | null
+          approved_by?: string | null
+          correct_answer?: string | null
+          created_at?: string
+          created_by?: string | null
+          difficulty?: string | null
+          exam_id?: string | null
+          explanation?: string | null
+          explanation_secondary?: string | null
+          id?: string
+          marks?: number
+          micro_topic?: string | null
+          negative_marks?: number | null
+          options?: Json | null
+          primary_language_id?: string | null
+          question_text?: string
+          question_text_secondary?: string | null
+          question_type?: Database["public"]["Enums"]["question_type"]
+          rejection_reason?: string | null
+          secondary_language_id?: string | null
+          source?: string | null
+          source_reference?: string | null
+          subject_id?: string | null
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_primary_language_id_fkey"
+            columns: ["primary_language_id"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_bank_secondary_language_id_fkey"
+            columns: ["secondary_language_id"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_assignments: {
+        Row: {
+          access_token: string | null
+          assigned_at: string
+          completed_at: string | null
+          deadline: string | null
+          id: string
+          is_online: boolean | null
+          is_submitted: boolean | null
+          started_at: string | null
+          student_id: string
+          test_paper_id: string | null
+        }
+        Insert: {
+          access_token?: string | null
+          assigned_at?: string
+          completed_at?: string | null
+          deadline?: string | null
+          id?: string
+          is_online?: boolean | null
+          is_submitted?: boolean | null
+          started_at?: string | null
+          student_id: string
+          test_paper_id?: string | null
+        }
+        Update: {
+          access_token?: string | null
+          assigned_at?: string
+          completed_at?: string | null
+          deadline?: string | null
+          id?: string
+          is_online?: boolean | null
+          is_submitted?: boolean | null
+          started_at?: string | null
+          student_id?: string
+          test_paper_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_assignments_test_paper_id_fkey"
+            columns: ["test_paper_id"]
+            isOneToOne: false
+            referencedRelation: "test_papers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_papers: {
+        Row: {
+          answer_key_released: boolean | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          duration_minutes: number | null
+          exam_id: string | null
+          footer_text: string | null
+          header_text: string | null
+          id: string
+          is_bilingual: boolean | null
+          logo_url: string | null
+          primary_color: string | null
+          primary_language_id: string | null
+          question_ids: string[]
+          secondary_language_id: string | null
+          subject_id: string | null
+          test_mode: Database["public"]["Enums"]["test_mode"]
+          title: string
+          topic_filter: Json | null
+          total_marks: number | null
+          updated_at: string
+        }
+        Insert: {
+          answer_key_released?: boolean | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          duration_minutes?: number | null
+          exam_id?: string | null
+          footer_text?: string | null
+          header_text?: string | null
+          id?: string
+          is_bilingual?: boolean | null
+          logo_url?: string | null
+          primary_color?: string | null
+          primary_language_id?: string | null
+          question_ids: string[]
+          secondary_language_id?: string | null
+          subject_id?: string | null
+          test_mode?: Database["public"]["Enums"]["test_mode"]
+          title: string
+          topic_filter?: Json | null
+          total_marks?: number | null
+          updated_at?: string
+        }
+        Update: {
+          answer_key_released?: boolean | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          duration_minutes?: number | null
+          exam_id?: string | null
+          footer_text?: string | null
+          header_text?: string | null
+          id?: string
+          is_bilingual?: boolean | null
+          logo_url?: string | null
+          primary_color?: string | null
+          primary_language_id?: string | null
+          question_ids?: string[]
+          secondary_language_id?: string | null
+          subject_id?: string | null
+          test_mode?: Database["public"]["Enums"]["test_mode"]
+          title?: string
+          topic_filter?: Json | null
+          total_marks?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_papers_primary_language_id_fkey"
+            columns: ["primary_language_id"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "test_papers_secondary_language_id_fkey"
+            columns: ["secondary_language_id"]
+            isOneToOne: false
+            referencedRelation: "languages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_responses: {
+        Row: {
+          ai_evaluation: Json | null
+          answer_text: string | null
+          assignment_id: string | null
+          created_at: string
+          id: string
+          is_correct: boolean | null
+          manual_evaluation: Json | null
+          marks_obtained: number | null
+          question_id: string | null
+          selected_option: number | null
+          time_taken_seconds: number | null
+        }
+        Insert: {
+          ai_evaluation?: Json | null
+          answer_text?: string | null
+          assignment_id?: string | null
+          created_at?: string
+          id?: string
+          is_correct?: boolean | null
+          manual_evaluation?: Json | null
+          marks_obtained?: number | null
+          question_id?: string | null
+          selected_option?: number | null
+          time_taken_seconds?: number | null
+        }
+        Update: {
+          ai_evaluation?: Json | null
+          answer_text?: string | null
+          assignment_id?: string | null
+          created_at?: string
+          id?: string
+          is_correct?: boolean | null
+          manual_evaluation?: Json | null
+          marks_obtained?: number | null
+          question_id?: string | null
+          selected_option?: number | null
+          time_taken_seconds?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_responses_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "test_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "test_responses_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_results: {
+        Row: {
+          accuracy_percentage: number | null
+          assignment_id: string | null
+          correct_count: number | null
+          created_at: string
+          id: string
+          is_approved: boolean | null
+          marks_obtained: number
+          subject_wise_analysis: Json | null
+          time_taken_seconds: number | null
+          topic_wise_analysis: Json | null
+          total_marks: number
+          unattempted_count: number | null
+          updated_at: string
+          wrong_count: number | null
+        }
+        Insert: {
+          accuracy_percentage?: number | null
+          assignment_id?: string | null
+          correct_count?: number | null
+          created_at?: string
+          id?: string
+          is_approved?: boolean | null
+          marks_obtained?: number
+          subject_wise_analysis?: Json | null
+          time_taken_seconds?: number | null
+          topic_wise_analysis?: Json | null
+          total_marks?: number
+          unattempted_count?: number | null
+          updated_at?: string
+          wrong_count?: number | null
+        }
+        Update: {
+          accuracy_percentage?: number | null
+          assignment_id?: string | null
+          correct_count?: number | null
+          created_at?: string
+          id?: string
+          is_approved?: boolean | null
+          marks_obtained?: number
+          subject_wise_analysis?: Json | null
+          time_taken_seconds?: number | null
+          topic_wise_analysis?: Json | null
+          total_marks?: number
+          unattempted_count?: number | null
+          updated_at?: string
+          wrong_count?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_results_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: true
+            referencedRelation: "test_assignments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +481,9 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      approval_status: "pending" | "approved" | "rejected"
+      question_type: "mcq" | "descriptive"
+      test_mode: "prelims" | "mains"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +610,10 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      approval_status: ["pending", "approved", "rejected"],
+      question_type: ["mcq", "descriptive"],
+      test_mode: ["prelims", "mains"],
+    },
   },
 } as const
