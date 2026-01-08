@@ -12,6 +12,7 @@ import { EnrollmentForm } from '@/components/forms/EnrollmentForm';
 import { useAppStore } from '@/stores/appStore';
 import { differenceInDays, isToday, parseISO, startOfDay } from 'date-fns';
 import { PinnedRemindersPanel } from '@/components/dashboard/PinnedRemindersPanel';
+import { RemindersPanel } from '@/components/reminders/RemindersPanel';
 
 export default function Dashboard() {
   const { students, tasks, monitoringEntries, removeStudent, pinnedReminders } = useAppStore();
@@ -112,6 +113,9 @@ export default function Dashboard() {
             variant="default"
           />
         </div>
+
+        {/* Reminders Panel */}
+        <RemindersPanel />
 
         {/* Pinned Reminders Section */}
         {(pinnedTasks.length > 0 || unresolvedReminders.length > 0) && (

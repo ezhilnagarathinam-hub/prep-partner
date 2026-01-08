@@ -121,6 +121,36 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string
+          full_name: string | null
+          id: string
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email: string
+          full_name?: string | null
+          id: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       question_bank: {
         Row: {
           approval_status: Database["public"]["Enums"]["approval_status"]
@@ -222,6 +252,134 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      reminders: {
+        Row: {
+          created_at: string
+          description: string | null
+          due_date: string | null
+          id: string
+          priority: string
+          resolved_at: string | null
+          status: string
+          student_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: string
+          resolved_at?: string | null
+          status?: string
+          student_id?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: string
+          resolved_at?: string | null
+          status?: string
+          student_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reminders_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      students: {
+        Row: {
+          category: string | null
+          created_at: string
+          default_available_hours: number | null
+          email: string | null
+          enrollment_date: string
+          exam_id: string | null
+          favorite_subjects: Json | null
+          form_data: Json | null
+          free_time_hours: number | null
+          id: string
+          name: string
+          optional_subject: string | null
+          phone: string | null
+          potential_level: string | null
+          priority_subjects: Json | null
+          sleep_time: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          wake_up_time: string | null
+          weak_subjects: Json | null
+          work_end_time: string | null
+          work_start_time: string | null
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          default_available_hours?: number | null
+          email?: string | null
+          enrollment_date?: string
+          exam_id?: string | null
+          favorite_subjects?: Json | null
+          form_data?: Json | null
+          free_time_hours?: number | null
+          id?: string
+          name: string
+          optional_subject?: string | null
+          phone?: string | null
+          potential_level?: string | null
+          priority_subjects?: Json | null
+          sleep_time?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          wake_up_time?: string | null
+          weak_subjects?: Json | null
+          work_end_time?: string | null
+          work_start_time?: string | null
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          default_available_hours?: number | null
+          email?: string | null
+          enrollment_date?: string
+          exam_id?: string | null
+          favorite_subjects?: Json | null
+          form_data?: Json | null
+          free_time_hours?: number | null
+          id?: string
+          name?: string
+          optional_subject?: string | null
+          phone?: string | null
+          potential_level?: string | null
+          priority_subjects?: Json | null
+          sleep_time?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          wake_up_time?: string | null
+          weak_subjects?: Json | null
+          work_end_time?: string | null
+          work_start_time?: string | null
+        }
+        Relationships: []
       }
       test_assignments: {
         Row: {
@@ -473,14 +631,42 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
+      app_role: "admin" | "preparation_manager"
       approval_status: "pending" | "approved" | "rejected"
       question_type: "mcq" | "descriptive"
       test_mode: "prelims" | "mains"
@@ -611,6 +797,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      app_role: ["admin", "preparation_manager"],
       approval_status: ["pending", "approved", "rejected"],
       question_type: ["mcq", "descriptive"],
       test_mode: ["prelims", "mains"],

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { useAppStore } from '@/stores/appStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,16 +10,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { X } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { X, Check, Edit2, Loader2 } from 'lucide-react';
 
 interface EnrollmentFormProps {
   onSuccess?: () => void;
 }
 
+type FormStep = 'fill' | 'confirm';
+
 export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
-  const { formFields, addStudent, exams, initializeSyllabusForStudent } = useAppStore();
+  const { user } = useAuth();
+  const { formFields, exams, initializeSyllabusForStudent, addStudent } = useAppStore();
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [step, setStep] = useState<FormStep>('fill');
   
   // Enhanced student fields
   const [category, setCategory] = useState<'full-time' | 'coaching' | 'working-professional'>('full-time');
@@ -34,7 +41,6 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const [prioritySubjects, setPrioritySubjects] = useState<string[]>([]);
   const [optionalSubject, setOptionalSubject] = useState('');
   const [newSubject, setNewSubject] = useState('');
-  const [materials, setMaterials] = useState<Record<string, string>>({});
 
   const selectedExam = exams.find(e => e.id === examId);
   const subjectsList = selectedExam?.subjects.map(s => s.name) || [];
@@ -61,10 +67,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
+  const validateAndShowConfirmation = () => {
     // Validate required fields
     const missingFields = formFields
       .filter((field) => field.required && !formData[field.id])
@@ -72,54 +75,99 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
 
     if (missingFields.length > 0) {
       toast.error(`Please fill in: ${missingFields.join(', ')}`);
-      setIsSubmitting(false);
       return;
     }
 
     if (!examId) {
       toast.error('Please select an exam');
-      setIsSubmitting(false);
       return;
     }
 
-    const studentId = crypto.randomUUID();
+    setStep('confirm');
+  };
 
-    const newStudent = {
-      id: studentId,
-      name: formData['1'] || 'Unknown',
-      email: formData['2'] || '',
-      phone: formData['3'] || '',
-      enrollmentDate: new Date().toISOString(),
-      status: 'active' as const,
-      formData,
-      category,
-      examId,
-      potentialLevel,
-      defaultAvailableHours,
-      wakeUpTime,
-      sleepTime,
-      workStartTime: category === 'working-professional' ? workStartTime : undefined,
-      workEndTime: category === 'working-professional' ? workEndTime : undefined,
-      freeTimeHours,
-      materials,
-      favoriteSubjects,
-      weakSubjects,
-      prioritySubjects,
-      optionalSubject: optionalSubject || undefined,
-      timeSlots: [],
-    };
-
-    addStudent(newStudent);
-    
-    // Initialize syllabus based on exam
-    if (examId) {
-      initializeSyllabusForStudent(studentId, examId);
+  const handleSubmit = async () => {
+    if (!user) {
+      toast.error('You must be logged in to enroll students');
+      return;
     }
 
-    toast.success('Student enrolled successfully!');
-    setFormData({});
+    setIsSubmitting(true);
+
+    try {
+      // Insert student into Supabase
+      const { data: newStudent, error } = await supabase
+        .from('students')
+        .insert({
+          user_id: user.id,
+          name: formData['1'] || 'Unknown',
+          email: formData['2'] || null,
+          phone: formData['3'] || null,
+          status: 'active',
+          category,
+          exam_id: examId,
+          potential_level: potentialLevel,
+          default_available_hours: defaultAvailableHours,
+          wake_up_time: wakeUpTime,
+          sleep_time: sleepTime,
+          work_start_time: category === 'working-professional' ? workStartTime : null,
+          work_end_time: category === 'working-professional' ? workEndTime : null,
+          free_time_hours: freeTimeHours,
+          favorite_subjects: favoriteSubjects,
+          weak_subjects: weakSubjects,
+          priority_subjects: prioritySubjects,
+          optional_subject: optionalSubject || null,
+          form_data: formData,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error enrolling student:', error);
+        toast.error('Failed to enroll student: ' + error.message);
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Also add to local store for immediate UI update
+      addStudent({
+        id: newStudent.id,
+        name: formData['1'] || 'Unknown',
+        email: formData['2'] || '',
+        phone: formData['3'] || '',
+        enrollmentDate: new Date().toISOString(),
+        status: 'active',
+        formData,
+        category,
+        examId,
+        potentialLevel,
+        defaultAvailableHours,
+        wakeUpTime,
+        sleepTime,
+        workStartTime: category === 'working-professional' ? workStartTime : undefined,
+        workEndTime: category === 'working-professional' ? workEndTime : undefined,
+        freeTimeHours,
+        materials: {},
+        favoriteSubjects,
+        weakSubjects,
+        prioritySubjects,
+        optionalSubject: optionalSubject || undefined,
+        timeSlots: [],
+      });
+
+      // Initialize syllabus
+      if (examId) {
+        initializeSyllabusForStudent(newStudent.id, examId);
+      }
+
+      toast.success('Student enrolled successfully!');
+      onSuccess?.();
+    } catch (err) {
+      console.error('Error:', err);
+      toast.error('An error occurred while enrolling the student');
+    }
+
     setIsSubmitting(false);
-    onSuccess?.();
   };
 
   const handleChange = (fieldId: string, value: string) => {
@@ -137,8 +185,155 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     setDefaultAvailableHours(categoryHoursMap[value].default);
   };
 
+  const categoryLabels = {
+    'full-time': 'Full-time Aspirant',
+    'coaching': 'Coaching Goer',
+    'working-professional': 'Working Professional',
+  };
+
+  // Confirmation Step
+  if (step === 'confirm') {
+    return (
+      <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold text-lg">Confirm Student Details</h3>
+          <Button variant="ghost" size="sm" onClick={() => setStep('fill')}>
+            <Edit2 className="h-4 w-4 mr-1" />
+            Edit
+          </Button>
+        </div>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Basic Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {formFields.map((field) => (
+              <div key={field.id} className="flex justify-between">
+                <span className="text-muted-foreground">{field.label}:</span>
+                <span className="font-medium">{formData[field.id] || '-'}</span>
+              </div>
+            ))}
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Exam:</span>
+              <span className="font-medium">{selectedExam?.name || '-'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Category:</span>
+              <span className="font-medium">{categoryLabels[category]}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Potential Level:</span>
+              <Badge variant="secondary" className="capitalize">{potentialLevel}</Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Schedule</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Wake Up:</span>
+              <span className="font-medium">{wakeUpTime}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Sleep:</span>
+              <span className="font-medium">{sleepTime}</span>
+            </div>
+            {category === 'working-professional' && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Work Start:</span>
+                  <span className="font-medium">{workStartTime}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Work End:</span>
+                  <span className="font-medium">{workEndTime}</span>
+                </div>
+              </>
+            )}
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Available Hours:</span>
+              <span className="font-medium">{defaultAvailableHours} hrs/day</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Free Time:</span>
+              <span className="font-medium">{freeTimeHours} hrs</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Subjects</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {favoriteSubjects.length > 0 && (
+              <div>
+                <span className="text-xs text-muted-foreground">Favorite:</span>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {favoriteSubjects.map(s => (
+                    <Badge key={s} variant="secondary">{s}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            {weakSubjects.length > 0 && (
+              <div>
+                <span className="text-xs text-muted-foreground">Weak:</span>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {weakSubjects.map(s => (
+                    <Badge key={s} variant="destructive">{s}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            {prioritySubjects.length > 0 && (
+              <div>
+                <span className="text-xs text-muted-foreground">Priority:</span>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {prioritySubjects.map(s => (
+                    <Badge key={s}>{s}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            {optionalSubject && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Optional:</span>
+                <span>{optionalSubject}</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex gap-3 pt-2">
+          <Button variant="outline" className="flex-1" onClick={() => setStep('fill')}>
+            <Edit2 className="h-4 w-4 mr-2" />
+            Edit Details
+          </Button>
+          <Button className="flex-1" onClick={handleSubmit} disabled={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Enrolling...
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4 mr-2" />
+                Confirm & Enroll
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
+    <form onSubmit={(e) => { e.preventDefault(); validateAndShowConfirmation(); }} className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
       <Tabs defaultValue="basic" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="basic">Basic Info</TabsTrigger>
@@ -400,8 +595,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
         </TabsContent>
       </Tabs>
 
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? 'Enrolling...' : 'Enroll Student'}
+      <Button type="submit" className="w-full">
+        Review & Confirm
       </Button>
     </form>
   );
