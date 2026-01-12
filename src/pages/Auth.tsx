@@ -7,8 +7,12 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { GraduationCap, Loader2 } from 'lucide-react';
+import { GraduationCap, Loader2, Play } from 'lucide-react';
 import { z } from 'zod';
+import { Separator } from '@/components/ui/separator';
+
+const DEMO_EMAIL = 'demo@prepmanager.com';
+const DEMO_PASSWORD = 'demo123456';
 
 const emailSchema = z.string().email('Please enter a valid email address');
 const passwordSchema = z.string().min(6, 'Password must be at least 6 characters');
@@ -170,6 +174,28 @@ export default function Auth() {
                   )}
                 </Button>
               </form>
+              
+              <div className="relative my-4">
+                <Separator />
+                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
+                  or
+                </span>
+              </div>
+              
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setLoginEmail(DEMO_EMAIL);
+                  setLoginPassword(DEMO_PASSWORD);
+                  toast.info('Demo credentials filled. Click Login to continue.');
+                }}
+              >
+                <Play className="mr-2 h-4 w-4" />
+                Try Demo Account
+              </Button>
             </TabsContent>
             
             <TabsContent value="signup" className="space-y-4 mt-4">
