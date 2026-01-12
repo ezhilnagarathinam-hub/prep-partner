@@ -1,10 +1,10 @@
 project_id = "lcwqkxixlgwmhhymrfrf"
 
 [functions.process-pdf]
-verify_jwt = true
+verify_jwt = false
 
 [functions.evaluate-answer]
-verify_jwt = true
+verify_jwt = false
 
 [functions.suggest-topic]
-verify_jwt = true
+verify_jwt = false
