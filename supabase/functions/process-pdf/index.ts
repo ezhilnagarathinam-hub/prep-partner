@@ -177,11 +177,27 @@ Return as JSON:
       throw new Error(`AI processing failed: ${errorText}`);
     }
 
-    const aiResponse = await response.json();
+    // Get response as text first to handle potential issues
+    const responseText = await response.text();
+    console.log("Response length:", responseText.length);
+    
+    if (!responseText || responseText.trim() === '') {
+      throw new Error("Empty response from AI gateway. The PDF may be too large or complex.");
+    }
+
+    let aiResponse;
+    try {
+      aiResponse = JSON.parse(responseText);
+    } catch (parseErr) {
+      console.error("Failed to parse gateway response:", responseText.substring(0, 500));
+      throw new Error("AI gateway returned invalid response format");
+    }
+
     const content = aiResponse.choices?.[0]?.message?.content;
     
     if (!content) {
-      throw new Error("No content returned from AI");
+      console.error("No content in AI response:", JSON.stringify(aiResponse).substring(0, 500));
+      throw new Error("No content returned from AI. The document may be unreadable.");
     }
 
     console.log("AI response received, parsing...");
