@@ -21,6 +21,7 @@ export default function Auth() {
   const { user, loading, signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
   
   // Login form
   const [loginEmail, setLoginEmail] = useState('');
@@ -186,15 +187,51 @@ export default function Auth() {
                 type="button"
                 variant="outline"
                 className="w-full"
-                disabled={isSubmitting}
-                onClick={() => {
-                  setLoginEmail(DEMO_EMAIL);
-                  setLoginPassword(DEMO_PASSWORD);
-                  toast.info('Demo credentials filled. Click Login to continue.');
+                disabled={isSubmitting || isDemoLoading}
+                onClick={async () => {
+                  setIsDemoLoading(true);
+                  // Try to sign in with demo credentials
+                  const { error: signInError } = await signIn(DEMO_EMAIL, DEMO_PASSWORD);
+                  
+                  if (signInError) {
+                    // If login fails, try to create the demo account first
+                    if (signInError.message.includes('Invalid login credentials')) {
+                      const { error: signUpError } = await signUp(DEMO_EMAIL, DEMO_PASSWORD, 'Demo User');
+                      if (signUpError) {
+                        toast.error('Could not create demo account. Please try again.');
+                        setIsDemoLoading(false);
+                        return;
+                      }
+                      // Account created successfully, now sign in
+                      const { error: retryError } = await signIn(DEMO_EMAIL, DEMO_PASSWORD);
+                      if (retryError) {
+                        toast.error('Demo login failed. Please try again.');
+                        setIsDemoLoading(false);
+                        return;
+                      }
+                    } else {
+                      toast.error(signInError.message);
+                      setIsDemoLoading(false);
+                      return;
+                    }
+                  }
+                  
+                  toast.success('Welcome to the demo!');
+                  navigate('/');
+                  setIsDemoLoading(false);
                 }}
               >
-                <Play className="mr-2 h-4 w-4" />
-                Try Demo Account
+                {isDemoLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Loading demo...
+                  </>
+                ) : (
+                  <>
+                    <Play className="mr-2 h-4 w-4" />
+                    Try Demo Account
+                  </>
+                )}
               </Button>
             </TabsContent>
             
