@@ -4,9 +4,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Progress } from '@/components/ui/progress';
-import { Upload, FileText, Loader2 } from 'lucide-react';
+import { Upload, FileText, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
 
 interface PDFUploadDialogProps {
   open: boolean;
@@ -14,13 +15,18 @@ interface PDFUploadDialogProps {
   onQuestionsExtracted: (questions: any[], uploadType: string) => void;
 }
 
+const MAX_FILE_SIZE_MB = 10;
+const MAX_BASE64_SIZE = 500000; // 500KB for direct base64, larger files use storage
+
 export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PDFUploadDialogProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [uploadType, setUploadType] = useState<string>('question_paper');
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [progressText, setProgressText] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,6 +40,17 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
         });
         return;
       }
+      
+      const sizeMB = file.size / (1024 * 1024);
+      if (sizeMB > MAX_FILE_SIZE_MB) {
+        toast({
+          title: 'File too large',
+          description: `Maximum file size is ${MAX_FILE_SIZE_MB}MB. Your file is ${sizeMB.toFixed(1)}MB.`,
+          variant: 'destructive'
+        });
+        return;
+      }
+      
       setSelectedFile(file);
     }
   };
@@ -48,8 +65,18 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
       return;
     }
 
+    if (!user) {
+      toast({
+        title: 'Not authenticated',
+        description: 'Please log in to upload files',
+        variant: 'destructive'
+      });
+      return;
+    }
+
     setIsProcessing(true);
     setProgress(10);
+    setProgressText('Preparing file...');
 
     try {
       // Convert file to base64
@@ -63,24 +90,63 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
       });
       reader.readAsDataURL(selectedFile);
       
-      setProgress(30);
+      setProgress(20);
+      setProgressText('Reading file...');
       const pdfBase64 = await base64Promise;
       
-      setProgress(50);
+      let requestBody: { uploadType: string; fileName: string; filePath?: string; pdfBase64?: string };
       
-      // Call the edge function to process PDF
-      const { data, error } = await supabase.functions.invoke('process-pdf', {
-        body: {
+      // For larger files, upload to storage first
+      if (pdfBase64.length > MAX_BASE64_SIZE) {
+        setProgress(30);
+        setProgressText('Uploading to storage...');
+        
+        // Upload to Supabase storage
+        const filePath = `${user.id}/${Date.now()}_${selectedFile.name}`;
+        const { error: uploadError } = await supabase
+          .storage
+          .from('pdf_uploads')
+          .upload(filePath, selectedFile, {
+            contentType: 'application/pdf',
+            upsert: false
+          });
+        
+        if (uploadError) {
+          console.error('Storage upload error:', uploadError);
+          throw new Error(`Failed to upload file: ${uploadError.message}`);
+        }
+        
+        setProgress(50);
+        setProgressText('Processing with AI (this may take 30-60 seconds)...');
+        
+        requestBody = {
+          filePath,
+          uploadType,
+          fileName: selectedFile.name
+        };
+      } else {
+        // Small files can use direct base64
+        setProgress(40);
+        setProgressText('Processing with AI...');
+        
+        requestBody = {
           pdfBase64,
           uploadType,
           fileName: selectedFile.name
-        }
+        };
+      }
+      
+      // Call the edge function to process PDF
+      const { data, error } = await supabase.functions.invoke('process-pdf', {
+        body: requestBody
       });
 
       setProgress(90);
+      setProgressText('Finalizing...');
 
       if (error) {
-        throw error;
+        console.error('Edge function error:', error);
+        throw new Error(error.message || 'Failed to process PDF');
       }
 
       if (!data.success) {
@@ -88,11 +154,21 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
       }
 
       setProgress(100);
+      setProgressText('Complete!');
+      
+      const itemCount = data.data?.length || 0;
+      const languageInfo = data.detectedLanguages?.length > 0 
+        ? ` (${data.detectedLanguages.join(', ')})` 
+        : '';
       
       toast({
-        title: 'PDF Processed',
-        description: `Extracted ${data.data?.length || 0} items from the PDF`
+        title: 'PDF Processed Successfully',
+        description: `Extracted ${itemCount} items${languageInfo}`
       });
+
+      if (data.extractionNotes) {
+        console.log('Extraction notes:', data.extractionNotes);
+      }
 
       onQuestionsExtracted(data.data || [], uploadType);
       onOpenChange(false);
@@ -105,12 +181,13 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
       console.error('PDF processing error:', error);
       toast({
         title: 'Processing Failed',
-        description: error.message || 'Failed to process the PDF',
+        description: error.message || 'Failed to process the PDF. Please try a smaller or clearer file.',
         variant: 'destructive'
       });
     } finally {
       setIsProcessing(false);
       setProgress(0);
+      setProgressText('');
     }
   };
 
@@ -122,6 +199,14 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
         </DialogHeader>
         
         <div className="space-y-6">
+          {/* Language Support Note */}
+          <div className="flex items-start gap-2 p-3 bg-muted rounded-lg text-sm">
+            <AlertCircle className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+            <p className="text-muted-foreground">
+              Supports multiple languages including <strong>English</strong>, <strong>Tamil (தமிழ்)</strong>, and mixed-language documents. Max file size: {MAX_FILE_SIZE_MB}MB.
+            </p>
+          </div>
+          
           {/* Upload Type Selection */}
           <div className="space-y-3">
             <Label>What type of PDF is this?</Label>
@@ -170,7 +255,7 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
                   <p className="text-sm text-muted-foreground">
                     Click to upload or drag and drop
                   </p>
-                  <p className="text-xs text-muted-foreground">PDF files only</p>
+                  <p className="text-xs text-muted-foreground">PDF files only (max {MAX_FILE_SIZE_MB}MB)</p>
                 </>
               )}
             </div>
@@ -188,9 +273,12 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-sm">Processing PDF with AI...</span>
+                <span className="text-sm">{progressText || 'Processing...'}</span>
               </div>
               <Progress value={progress} />
+              <p className="text-xs text-muted-foreground">
+                Large files may take 30-60 seconds to process
+              </p>
             </div>
           )}
 
