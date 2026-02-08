@@ -95,8 +95,8 @@ export default {
         shimmer: "shimmer 2s linear infinite",
       },
       boxShadow: {
-        glow: "0 0 40px hsl(var(--primary) / 0.2)",
-        "glow-lg": "0 0 60px hsl(var(--primary) / 0.3)",
+        glow: "0 0 40px hsl(252 85% 60% / 0.2)",
+        "glow-lg": "0 0 60px hsl(252 85% 60% / 0.3)",
       },
     },
   },
