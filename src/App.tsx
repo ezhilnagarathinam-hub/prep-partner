@@ -11,6 +11,7 @@ import Students from "./pages/Students";
 import TestPlatform from "./pages/TestPlatform";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import CalendarPage from "./pages/CalendarPage";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
@@ -30,6 +31,7 @@ const App = () => (
             <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
             <Route path="/test-platform" element={<ProtectedRoute><TestPlatform /></ProtectedRoute>} />
             <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+            <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>

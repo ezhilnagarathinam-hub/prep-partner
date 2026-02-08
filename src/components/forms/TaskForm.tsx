@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { useAppStore } from '@/stores/appStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,12 +8,24 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Copy, Plus, Trash2 } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
+import { Copy, Plus, Trash2, Loader2 } from 'lucide-react';
 
 interface TaskFormProps {
   studentId: string;
   onSuccess?: () => void;
+  editTask?: {
+    id: string;
+    title: string;
+    description: string;
+    deadline: string;
+    priority: 'low' | 'medium' | 'high';
+    scheduleDate: string;
+    estimatedTime: number;
+    subjectId?: string;
+    topicId?: string;
+    microTopicId?: string;
+    status?: string;
+  };
 }
 
 interface TaskItem {
@@ -24,23 +38,37 @@ interface TaskItem {
   microTopicId: string;
 }
 
-export function TaskForm({ studentId, onSuccess }: TaskFormProps) {
-  const { addTask, students, exams } = useAppStore();
+export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
+  const { user } = useAuth();
+  const { addTask, updateTask, students, exams } = useAppStore();
   const student = students.find(s => s.id === studentId);
   const exam = exams.find(e => e.id === student?.examId);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [scheduleDate, setScheduleDate] = useState('');
-  const [deadline, setDeadline] = useState('');
-  const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
-  const [tasks, setTasks] = useState<TaskItem[]>([{
-    id: crypto.randomUUID(),
-    title: '',
-    description: '',
-    estimatedTime: 30,
-    subjectId: '',
-    topicId: '',
-    microTopicId: '',
-  }]);
+  const [scheduleDate, setScheduleDate] = useState(editTask?.scheduleDate || '');
+  const [deadline, setDeadline] = useState(editTask?.deadline || '');
+  const [priority, setPriority] = useState<'low' | 'medium' | 'high'>(editTask?.priority || 'medium');
+  const [tasks, setTasks] = useState<TaskItem[]>(
+    editTask
+      ? [{
+          id: editTask.id,
+          title: editTask.title,
+          description: editTask.description,
+          estimatedTime: editTask.estimatedTime,
+          subjectId: editTask.subjectId || '',
+          topicId: editTask.topicId || '',
+          microTopicId: editTask.microTopicId || '',
+        }]
+      : [{
+          id: crypto.randomUUID(),
+          title: '',
+          description: '',
+          estimatedTime: 30,
+          subjectId: '',
+          topicId: '',
+          microTopicId: '',
+        }]
+  );
 
   const addTaskItem = () => {
     setTasks([...tasks, {
@@ -77,8 +105,13 @@ export function TaskForm({ studentId, onSuccess }: TaskFormProps) {
     return topic?.microTopics || [];
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!user) {
+      toast.error('You must be logged in');
+      return;
+    }
 
     if (!scheduleDate || !deadline) {
       toast.error('Please fill in schedule date and deadline');
@@ -91,31 +124,104 @@ export function TaskForm({ studentId, onSuccess }: TaskFormProps) {
       return;
     }
 
-    const scheduleGroupId = crypto.randomUUID();
+    setIsSubmitting(true);
 
-    validTasks.forEach(task => {
-      addTask({
-        id: crypto.randomUUID(),
-        studentId,
-        title: task.title,
-        description: task.description,
-        deadline,
-        status: 'pending',
-        priority,
-        createdAt: new Date().toISOString(),
-        examId: student?.examId,
-        subjectId: task.subjectId || undefined,
-        topicId: task.topicId || undefined,
-        microTopicId: task.microTopicId || undefined,
-        scheduleDate,
-        estimatedTime: task.estimatedTime,
-        isPinned: false,
-        scheduleGroupId,
-      });
-    });
+    try {
+      if (editTask) {
+        // Update existing task in Supabase
+        const task = validTasks[0];
+        const { error } = await supabase
+          .from('tasks')
+          .update({
+            title: task.title,
+            description: task.description || null,
+            deadline,
+            priority,
+            schedule_date: scheduleDate,
+            estimated_time: task.estimatedTime,
+            subject_id: task.subjectId || null,
+            topic_id: task.topicId || null,
+            micro_topic_id: task.microTopicId || null,
+          })
+          .eq('id', editTask.id);
 
-    toast.success(`${validTasks.length} task(s) created successfully!`);
-    onSuccess?.();
+        if (error) throw error;
+
+        // Update local store
+        updateTask(editTask.id, {
+          title: task.title,
+          description: task.description,
+          deadline,
+          priority,
+          scheduleDate,
+          estimatedTime: task.estimatedTime,
+          subjectId: task.subjectId || undefined,
+          topicId: task.topicId || undefined,
+          microTopicId: task.microTopicId || undefined,
+        });
+
+        toast.success('Task updated successfully!');
+      } else {
+        const scheduleGroupId = crypto.randomUUID();
+
+        // Insert all tasks into Supabase
+        const tasksToInsert = validTasks.map(task => ({
+          user_id: user.id,
+          student_id: studentId,
+          title: task.title,
+          description: task.description || null,
+          deadline,
+          status: 'pending',
+          priority,
+          exam_id: student?.examId || null,
+          subject_id: task.subjectId || null,
+          topic_id: task.topicId || null,
+          micro_topic_id: task.microTopicId || null,
+          schedule_date: scheduleDate,
+          estimated_time: task.estimatedTime,
+          is_pinned: false,
+          schedule_group_id: scheduleGroupId,
+        }));
+
+        const { data, error } = await supabase
+          .from('tasks')
+          .insert(tasksToInsert)
+          .select();
+
+        if (error) throw error;
+
+        // Also add to local store for immediate UI update
+        (data || []).forEach((dbTask: any, idx: number) => {
+          addTask({
+            id: dbTask.id,
+            studentId,
+            title: validTasks[idx].title,
+            description: validTasks[idx].description,
+            deadline,
+            status: 'pending',
+            priority,
+            createdAt: dbTask.created_at,
+            examId: student?.examId,
+            subjectId: validTasks[idx].subjectId || undefined,
+            topicId: validTasks[idx].topicId || undefined,
+            microTopicId: validTasks[idx].microTopicId || undefined,
+            scheduleDate,
+            estimatedTime: validTasks[idx].estimatedTime,
+            isPinned: false,
+            scheduleGroupId,
+          });
+        });
+
+        toast.success(`${validTasks.length} task(s) created successfully!`);
+      }
+
+      onSuccess?.();
+    } catch (err: any) {
+      console.error('Error saving task:', err);
+      toast.error(err.message || 'Failed to save task');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const copyToWhatsApp = () => {
@@ -192,7 +298,9 @@ export function TaskForm({ studentId, onSuccess }: TaskFormProps) {
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label className="text-base font-semibold">Tasks ({tasks.length})</Label>
+          <Label className="text-base font-semibold">
+            {editTask ? 'Edit Task' : `Tasks (${tasks.length})`}
+          </Label>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span>Total: {totalTime} mins</span>
           </div>
@@ -202,7 +310,7 @@ export function TaskForm({ studentId, onSuccess }: TaskFormProps) {
           <div key={task.id} className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">Task {index + 1}</span>
-              {tasks.length > 1 && (
+              {!editTask && tasks.length > 1 && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -309,19 +417,30 @@ export function TaskForm({ studentId, onSuccess }: TaskFormProps) {
           </div>
         ))}
 
-        <Button type="button" variant="outline" className="w-full" onClick={addTaskItem}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Another Task
-        </Button>
+        {!editTask && (
+          <Button type="button" variant="outline" className="w-full" onClick={addTaskItem}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Another Task
+          </Button>
+        )}
       </div>
 
       <div className="flex gap-2 pt-2">
-        <Button type="submit" className="flex-1">
-          Create Schedule
+        <Button type="submit" className="flex-1" disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              {editTask ? 'Updating...' : 'Creating...'}
+            </>
+          ) : (
+            editTask ? 'Update Task' : 'Create Schedule'
+          )}
         </Button>
-        <Button type="button" variant="outline" onClick={copyToWhatsApp}>
-          <Copy className="h-4 w-4" />
-        </Button>
+        {!editTask && (
+          <Button type="button" variant="outline" onClick={copyToWhatsApp}>
+            <Copy className="h-4 w-4" />
+          </Button>
+        )}
       </div>
     </form>
   );

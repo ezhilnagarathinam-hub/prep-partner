@@ -14,6 +14,62 @@ export type Database = {
   }
   public: {
     Tables: {
+      calendar_events: {
+        Row: {
+          color: string | null
+          created_at: string
+          description: string | null
+          event_date: string
+          event_time: string | null
+          event_type: string
+          id: string
+          is_all_day: boolean | null
+          priority: string | null
+          student_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          event_date: string
+          event_time?: string | null
+          event_type?: string
+          id?: string
+          is_all_day?: boolean | null
+          priority?: string | null
+          student_id?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          event_date?: string
+          event_time?: string | null
+          event_type?: string
+          id?: string
+          is_all_day?: boolean | null
+          priority?: string | null
+          student_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       languages: {
         Row: {
           code: string
@@ -380,6 +436,86 @@ export type Database = {
           work_start_time?: string | null
         }
         Relationships: []
+      }
+      tasks: {
+        Row: {
+          actual_time: number | null
+          completed_at: string | null
+          created_at: string
+          deadline: string | null
+          description: string | null
+          estimated_time: number | null
+          exam_id: string | null
+          id: string
+          is_pinned: boolean | null
+          micro_topic_id: string | null
+          pinned_note: string | null
+          priority: string
+          schedule_date: string | null
+          schedule_group_id: string | null
+          status: string
+          student_id: string | null
+          subject_id: string | null
+          title: string
+          topic_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          actual_time?: number | null
+          completed_at?: string | null
+          created_at?: string
+          deadline?: string | null
+          description?: string | null
+          estimated_time?: number | null
+          exam_id?: string | null
+          id?: string
+          is_pinned?: boolean | null
+          micro_topic_id?: string | null
+          pinned_note?: string | null
+          priority?: string
+          schedule_date?: string | null
+          schedule_group_id?: string | null
+          status?: string
+          student_id?: string | null
+          subject_id?: string | null
+          title: string
+          topic_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          actual_time?: number | null
+          completed_at?: string | null
+          created_at?: string
+          deadline?: string | null
+          description?: string | null
+          estimated_time?: number | null
+          exam_id?: string | null
+          id?: string
+          is_pinned?: boolean | null
+          micro_topic_id?: string | null
+          pinned_note?: string | null
+          priority?: string
+          schedule_date?: string | null
+          schedule_group_id?: string | null
+          status?: string
+          student_id?: string | null
+          subject_id?: string | null
+          title?: string
+          topic_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       test_assignments: {
         Row: {

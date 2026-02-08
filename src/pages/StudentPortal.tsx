@@ -7,7 +7,8 @@ import {
   FileText,
   Clock,
   Edit,
-  Trash2
+  Trash2,
+  Pencil
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
@@ -39,6 +40,7 @@ export default function StudentPortal() {
   
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
   const [isMonitoringDialogOpen, setIsMonitoringDialogOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<any>(null);
 
   const student = students.find((s) => s.id === id);
   const studentTasks = tasks.filter((t) => t.studentId === id);
@@ -128,9 +130,13 @@ export default function StudentPortal() {
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Create New Task</DialogTitle>
+                  <DialogTitle>{editingTask ? 'Edit Task' : 'Create New Task'}</DialogTitle>
                 </DialogHeader>
-                <TaskForm studentId={student.id} onSuccess={() => setIsTaskDialogOpen(false)} />
+                <TaskForm 
+                  studentId={student.id} 
+                  onSuccess={() => { setIsTaskDialogOpen(false); setEditingTask(null); }} 
+                  editTask={editingTask}
+                />
               </DialogContent>
             </Dialog>
           </div>
@@ -195,6 +201,28 @@ export default function StudentPortal() {
                           <SelectItem value="overdue">Overdue</SelectItem>
                         </SelectContent>
                       </Select>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          setEditingTask({
+                            id: task.id,
+                            title: task.title,
+                            description: task.description,
+                            deadline: task.deadline,
+                            priority: task.priority,
+                            scheduleDate: task.scheduleDate,
+                            estimatedTime: task.estimatedTime,
+                            subjectId: task.subjectId,
+                            topicId: task.topicId,
+                            microTopicId: task.microTopicId,
+                            status: task.status,
+                          });
+                          setIsTaskDialogOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4 text-muted-foreground" />
+                      </Button>
                       <Button 
                         variant="ghost" 
                         size="icon"

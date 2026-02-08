@@ -7,7 +7,8 @@ import {
   Settings,
   GraduationCap,
   LogOut,
-  Bell
+  Bell,
+  CalendarDays
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -18,6 +19,7 @@ import { ReminderDialog } from '@/components/reminders/ReminderDialog';
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Students', href: '/students', icon: Users },
+  { name: 'Calendar', href: '/calendar', icon: CalendarDays },
   { name: 'Test Platform', href: '/test-platform', icon: ClipboardList },
   { name: 'Reports', href: '/reports', icon: FileText },
   { name: 'Settings', href: '/settings', icon: Settings },
