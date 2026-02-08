@@ -89,39 +89,47 @@ CRITICAL RULES:
 5. For MCQ options, extract them exactly as written (A, B, C, D or 1, 2, 3, 4)
 6. Preserve the original language of the questions - do NOT translate
 7. Handle mixed-language documents (e.g., Tamil questions with English options)
-8. If you cannot read the document clearly, return an empty array with an error note`;
+8. If you cannot read the document clearly, return an empty array with an error note
+9. IMPORTANT: Extract questions in ASCENDING ORDER based on their question number (Q1, Q2, Q3...)
+10. IMPORTANT: Each question must appear ONLY ONCE - do NOT duplicate any question
+11. Separate the question text from the options clearly - the question_text should contain ONLY the question stem, NOT the options
+12. Options should be in a separate array with clear A/B/C/D labeling`;
 
       userPrompt = `Carefully examine this exam paper and extract ONLY the questions that are actually visible.
 The document may be in English, Tamil (தமிழ்), or a mix of languages - extract in the ORIGINAL language.
 
+IMPORTANT EXTRACTION RULES:
+- Extract questions in ASCENDING ORDER by question number (Q1 first, then Q2, Q3, etc.)
+- Each question must appear ONLY ONCE - never duplicate
+- SEPARATE the question text from options:
+  * question_text: ONLY the question stem/body (e.g., "Which river is the longest in India?")
+  * options: Array of choices separately (e.g., [{"text": "A. Ganga", "is_correct": false}, ...])
+- If the correct answer is marked/indicated, set is_correct: true for that option
+
 For each question found, provide:
-- question_text: The EXACT text of the question as written in the document (in original language)
+- question_text: The question stem ONLY (without options), in original language
 - question_type: "mcq" if it has multiple choice options, "descriptive" if it requires a written answer
-- options: For MCQ only - array of the EXACT options as written, format: [{"text": "option text", "is_correct": false}]
+- options: For MCQ only - array of options separately, format: [{"text": "A. option text", "is_correct": false}]
+- correct_answer: The correct answer letter or text if marked in the document
 - marks: The marks shown for the question (if visible), otherwise default to 1
 - language: The detected language (e.g., "english", "tamil", "mixed")
 
-IMPORTANT: 
-- Only include questions you can actually see in the document
-- Copy the text EXACTLY as it appears in the original language
-- Do not paraphrase, modify, or translate the questions
-- If an option letter/number is visible (A, B, C, D), include it in the text
-
-Return your response as a JSON object with a "questions" array:
+Return your response as a JSON object with a "questions" array sorted by question number:
 {
   "questions": [
     {
-      "question_text": "exact question text from document",
+      "question_text": "question stem only without options",
       "question_type": "mcq",
-      "options": [{"text": "A) exact option text", "is_correct": false}],
+      "options": [{"text": "A. option text", "is_correct": false}],
+      "correct_answer": "C",
       "marks": 1,
       "language": "english"
     }
   ],
   "extraction_notes": "any issues or unclear sections",
-  "detected_languages": ["english", "tamil"]
+  "detected_languages": ["english", "tamil"],
+  "total_questions_found": 100
 }`;
-    } else if (uploadType === 'answer_key') {
       systemPrompt = `You are an expert OCR system specialized in extracting answer keys from exam documents.
 You can accurately read text in MULTIPLE LANGUAGES including English, Tamil, Hindi.
 
@@ -298,6 +306,25 @@ Return as JSON:
       let normalizedData;
       if (uploadType === 'question_paper' || uploadType === 'question_with_answers') {
         normalizedData = extractedData.questions || extractedData || [];
+        
+        // Sort by question number (ascending) and deduplicate
+        if (Array.isArray(normalizedData)) {
+          // Extract question number for sorting
+          normalizedData.sort((a: any, b: any) => {
+            const numA = parseInt((a.question_text || '').match(/Q?(\d+)/)?.[1] || '0');
+            const numB = parseInt((b.question_text || '').match(/Q?(\d+)/)?.[1] || '0');
+            return numA - numB;
+          });
+          
+          // Deduplicate by normalized question text
+          const seen = new Set<string>();
+          normalizedData = normalizedData.filter((q: any) => {
+            const key = (q.question_text || '').replace(/\s+/g, ' ').trim().toLowerCase().substring(0, 100);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        }
       } else {
         normalizedData = extractedData.answers || extractedData || [];
       }

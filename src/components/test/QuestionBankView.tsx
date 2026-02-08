@@ -19,10 +19,13 @@ import {
   Sparkles,
   Search,
   Filter,
-  Plus
+  Plus,
+  AlertTriangle,
+  Copy
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { QuestionEditDialog } from './QuestionEditDialog';
 
 interface QuestionBankItem {
   id: string;
@@ -59,6 +62,7 @@ export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = 
   const [selectedQuestions, setSelectedQuestions] = useState<Set<string>>(new Set());
   const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
   const [suggestingTopic, setSuggestingTopic] = useState<string | null>(null);
+  const [showDuplicates, setShowDuplicates] = useState(false);
 
   useEffect(() => {
     fetchQuestions();
@@ -224,6 +228,22 @@ export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = 
     return matchesSearch && matchesTopic && matchesSubject;
   });
 
+  // Detect duplicates based on question text similarity
+  const getDuplicateGroups = () => {
+    const groups: Map<string, QuestionBankItem[]> = new Map();
+    filteredQuestions.forEach(q => {
+      // Normalize text for comparison
+      const normalized = q.question_text.replace(/\s+/g, ' ').trim().toLowerCase().substring(0, 100);
+      if (!groups.has(normalized)) {
+        groups.set(normalized, []);
+      }
+      groups.get(normalized)!.push(q);
+    });
+    return Array.from(groups.entries()).filter(([_, items]) => items.length > 1);
+  };
+
+  const duplicateGroups = getDuplicateGroups();
+
   const pendingQuestions = filteredQuestions.filter(q => q.approval_status === 'pending');
   const approvedQuestions = filteredQuestions.filter(q => q.approval_status === 'approved');
   const rejectedQuestions = filteredQuestions.filter(q => q.approval_status === 'rejected');
@@ -371,6 +391,12 @@ export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = 
             <XCircle className="h-4 w-4 mr-1" />
             Rejected ({rejectedQuestions.length})
           </TabsTrigger>
+          {duplicateGroups.length > 0 && (
+            <TabsTrigger value="duplicates">
+              <Copy className="h-4 w-4 mr-1" />
+              Duplicates ({duplicateGroups.length})
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="pending">
@@ -408,7 +434,39 @@ export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = 
             )}
           </ScrollArea>
         </TabsContent>
+
+        {duplicateGroups.length > 0 && (
+          <TabsContent value="duplicates">
+            <ScrollArea className="h-[500px]">
+              <div className="space-y-4">
+                {duplicateGroups.map(([key, items], groupIdx) => (
+                  <Card key={groupIdx} className="border-warning/50">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2 text-warning">
+                        <AlertTriangle className="h-4 w-4" />
+                        Duplicate Group ({items.length} copies)
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {items.map(q => <QuestionCard key={q.id} question={q} />)}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </ScrollArea>
+          </TabsContent>
+        )}
       </Tabs>
+
+      {/* Edit Question Dialog */}
+      {editingQuestion && (
+        <QuestionEditDialog
+          open={!!editingQuestion}
+          onOpenChange={(open) => { if (!open) setEditingQuestion(null); }}
+          question={editingQuestion}
+          onSaved={fetchQuestions}
+        />
+      )}
     </div>
   );
 }
