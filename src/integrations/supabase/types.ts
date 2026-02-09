@@ -451,6 +451,7 @@ export type Database = {
           micro_topic_id: string | null
           pinned_note: string | null
           priority: string
+          reference_links: Json | null
           schedule_date: string | null
           schedule_group_id: string | null
           status: string
@@ -474,6 +475,7 @@ export type Database = {
           micro_topic_id?: string | null
           pinned_note?: string | null
           priority?: string
+          reference_links?: Json | null
           schedule_date?: string | null
           schedule_group_id?: string | null
           status?: string
@@ -497,6 +499,7 @@ export type Database = {
           micro_topic_id?: string | null
           pinned_note?: string | null
           priority?: string
+          reference_links?: Json | null
           schedule_date?: string | null
           schedule_group_id?: string | null
           status?: string

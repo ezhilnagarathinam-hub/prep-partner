@@ -8,7 +8,13 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Copy, Plus, Trash2, Loader2 } from 'lucide-react';
+import { Copy, Plus, Trash2, Loader2, Link as LinkIcon, Image as ImageIcon, X } from 'lucide-react';
+
+interface ReferenceLink {
+  url: string;
+  label: string;
+  type: 'link' | 'image';
+}
 
 interface TaskFormProps {
   studentId: string;
@@ -25,6 +31,7 @@ interface TaskFormProps {
     topicId?: string;
     microTopicId?: string;
     status?: string;
+    referenceLinks?: ReferenceLink[];
   };
 }
 
@@ -36,6 +43,7 @@ interface TaskItem {
   subjectId: string;
   topicId: string;
   microTopicId: string;
+  referenceLinks: ReferenceLink[];
 }
 
 export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
@@ -58,6 +66,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           subjectId: editTask.subjectId || '',
           topicId: editTask.topicId || '',
           microTopicId: editTask.microTopicId || '',
+          referenceLinks: editTask.referenceLinks || [],
         }]
       : [{
           id: crypto.randomUUID(),
@@ -67,6 +76,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           subjectId: '',
           topicId: '',
           microTopicId: '',
+          referenceLinks: [],
         }]
   );
 
@@ -79,7 +89,31 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
       subjectId: '',
       topicId: '',
       microTopicId: '',
+      referenceLinks: [],
     }]);
+  };
+
+  const addReferenceLink = (taskId: string, type: 'link' | 'image') => {
+    setTasks(tasks.map(t => t.id === taskId ? {
+      ...t,
+      referenceLinks: [...t.referenceLinks, { url: '', label: '', type }]
+    } : t));
+  };
+
+  const updateReferenceLink = (taskId: string, index: number, field: keyof ReferenceLink, value: string) => {
+    setTasks(tasks.map(t => {
+      if (t.id !== taskId) return t;
+      const links = [...t.referenceLinks];
+      links[index] = { ...links[index], [field]: value };
+      return { ...t, referenceLinks: links };
+    }));
+  };
+
+  const removeReferenceLink = (taskId: string, index: number) => {
+    setTasks(tasks.map(t => {
+      if (t.id !== taskId) return t;
+      return { ...t, referenceLinks: t.referenceLinks.filter((_, i) => i !== index) };
+    }));
   };
 
   const removeTaskItem = (id: string) => {
@@ -130,6 +164,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
       if (editTask) {
         // Update existing task in Supabase
         const task = validTasks[0];
+        const cleanLinks = task.referenceLinks.filter(l => l.url.trim());
         const { error } = await supabase
           .from('tasks')
           .update({
@@ -142,7 +177,8 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
             subject_id: task.subjectId || null,
             topic_id: task.topicId || null,
             micro_topic_id: task.microTopicId || null,
-          })
+            reference_links: cleanLinks,
+          } as any)
           .eq('id', editTask.id);
 
         if (error) throw error;
@@ -181,7 +217,8 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           estimated_time: task.estimatedTime,
           is_pinned: false,
           schedule_group_id: scheduleGroupId,
-        }));
+          reference_links: task.referenceLinks.filter(l => l.url.trim()),
+        } as any));
 
         const { data, error } = await supabase
           .from('tasks')
@@ -241,6 +278,13 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
         text += `   ⏱️ ${task.estimatedTime} mins\n`;
         const subject = exam?.subjects.find(s => s.id === task.subjectId);
         if (subject) text += `   📚 ${subject.name}\n`;
+        const validLinks = task.referenceLinks.filter(l => l.url.trim());
+        if (validLinks.length > 0) {
+          text += `   🔗 References:\n`;
+          validLinks.forEach(link => {
+            text += `      ${link.type === 'image' ? '🖼️' : '🔗'} ${link.label || link.url}: ${link.url}\n`;
+          });
+        }
         text += '\n';
       }
     });
@@ -336,6 +380,41 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
               className="bg-background"
               rows={2}
             />
+
+            {/* Reference Links */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Label className="text-xs">References</Label>
+                <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => addReferenceLink(task.id, 'link')}>
+                  <LinkIcon className="h-3 w-3 mr-1" /> Link
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => addReferenceLink(task.id, 'image')}>
+                  <ImageIcon className="h-3 w-3 mr-1" /> Image
+                </Button>
+              </div>
+              {task.referenceLinks.map((link, linkIdx) => (
+                <div key={linkIdx} className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground w-6">
+                    {link.type === 'image' ? <ImageIcon className="h-3 w-3" /> : <LinkIcon className="h-3 w-3" />}
+                  </span>
+                  <Input
+                    placeholder="Label (optional)"
+                    value={link.label}
+                    onChange={(e) => updateReferenceLink(task.id, linkIdx, 'label', e.target.value)}
+                    className="bg-background h-8 text-xs flex-[1]"
+                  />
+                  <Input
+                    placeholder={link.type === 'image' ? 'Image URL' : 'Link URL'}
+                    value={link.url}
+                    onChange={(e) => updateReferenceLink(task.id, linkIdx, 'url', e.target.value)}
+                    className="bg-background h-8 text-xs flex-[2]"
+                  />
+                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeReferenceLink(task.id, linkIdx)}>
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
