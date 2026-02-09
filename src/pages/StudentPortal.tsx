@@ -8,7 +8,9 @@ import {
   Clock,
   Edit,
   Trash2,
-  Pencil
+  Pencil,
+  ExternalLink,
+  Image as ImageIcon
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
@@ -175,6 +177,23 @@ export default function StudentPortal() {
                         {task.description && (
                           <p className="text-sm text-muted-foreground line-clamp-1">{task.description}</p>
                         )}
+                        {/* Show reference links */}
+                        {(task as any).referenceLinks && (task as any).referenceLinks.length > 0 && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {((task as any).referenceLinks as any[]).map((link: any, i: number) => (
+                              <a
+                                key={i}
+                                href={link.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                              >
+                                {link.type === 'image' ? <ImageIcon className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />}
+                                {link.label || 'Reference'}
+                              </a>
+                            ))}
+                          </div>
+                        )}
                         <div className="flex items-center gap-2 mt-1">
                           <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', priorityColors[task.priority])}>
                             {task.priority}
@@ -217,6 +236,7 @@ export default function StudentPortal() {
                             topicId: task.topicId,
                             microTopicId: task.microTopicId,
                             status: task.status,
+                            referenceLinks: (task as any).referenceLinks || [],
                           });
                           setIsTaskDialogOpen(true);
                         }}
