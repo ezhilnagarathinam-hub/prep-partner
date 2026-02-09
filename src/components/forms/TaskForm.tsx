@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useAppStore } from '@/stores/appStore';
@@ -8,12 +8,12 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Copy, Plus, Trash2, Loader2, Link as LinkIcon, Image as ImageIcon, X } from 'lucide-react';
+import { Copy, Plus, Trash2, Loader2, Link as LinkIcon, Image as ImageIcon, X, Upload, FileIcon } from 'lucide-react';
 
 interface ReferenceLink {
   url: string;
   label: string;
-  type: 'link' | 'image';
+  type: 'link' | 'image' | 'file';
 }
 
 interface TaskFormProps {
@@ -391,11 +391,45 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                 <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => addReferenceLink(task.id, 'image')}>
                   <ImageIcon className="h-3 w-3 mr-1" /> Image
                 </Button>
+                <label className="inline-flex items-center gap-1 cursor-pointer text-xs px-2 h-6 rounded-md hover:bg-secondary text-muted-foreground hover:text-secondary-foreground transition-colors">
+                  <Upload className="h-3 w-3" /> File
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.jpg,.jpeg,.png,.gif,.webp"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 20 * 1024 * 1024) {
+                        toast.error('File must be under 20MB');
+                        return;
+                      }
+                      const filePath = `${crypto.randomUUID()}-${file.name}`;
+                      toast.loading('Uploading file...', { id: 'file-upload' });
+                      const { data, error } = await supabase.storage
+                        .from('task-references')
+                        .upload(filePath, file);
+                      if (error) {
+                        toast.error('Upload failed: ' + error.message, { id: 'file-upload' });
+                        return;
+                      }
+                      const { data: urlData } = supabase.storage
+                        .from('task-references')
+                        .getPublicUrl(data.path);
+                      setTasks(prev => prev.map(t => t.id === task.id ? {
+                        ...t,
+                        referenceLinks: [...t.referenceLinks, { url: urlData.publicUrl, label: file.name, type: 'file' as const }]
+                      } : t));
+                      toast.success('File uploaded!', { id: 'file-upload' });
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
               </div>
               {task.referenceLinks.map((link, linkIdx) => (
                 <div key={linkIdx} className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground w-6">
-                    {link.type === 'image' ? <ImageIcon className="h-3 w-3" /> : <LinkIcon className="h-3 w-3" />}
+                    {link.type === 'image' ? <ImageIcon className="h-3 w-3" /> : link.type === 'file' ? <FileIcon className="h-3 w-3" /> : <LinkIcon className="h-3 w-3" />}
                   </span>
                   <Input
                     placeholder="Label (optional)"
@@ -403,12 +437,18 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                     onChange={(e) => updateReferenceLink(task.id, linkIdx, 'label', e.target.value)}
                     className="bg-background h-8 text-xs flex-[1]"
                   />
-                  <Input
-                    placeholder={link.type === 'image' ? 'Image URL' : 'Link URL'}
-                    value={link.url}
-                    onChange={(e) => updateReferenceLink(task.id, linkIdx, 'url', e.target.value)}
-                    className="bg-background h-8 text-xs flex-[2]"
-                  />
+                  {link.type === 'file' ? (
+                    <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline truncate flex-[2]">
+                      {link.label || 'Uploaded file'}
+                    </a>
+                  ) : (
+                    <Input
+                      placeholder={link.type === 'image' ? 'Image URL' : 'Link URL'}
+                      value={link.url}
+                      onChange={(e) => updateReferenceLink(task.id, linkIdx, 'url', e.target.value)}
+                      className="bg-background h-8 text-xs flex-[2]"
+                    />
+                  )}
                   <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeReferenceLink(task.id, linkIdx)}>
                     <X className="h-3 w-3" />
                   </Button>
