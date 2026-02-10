@@ -91,6 +91,66 @@ export type Database = {
         }
         Relationships: []
       }
+      monitoring_entries: {
+        Row: {
+          created_at: string
+          entry_date: string
+          hours_worked: number | null
+          id: string
+          mood: string | null
+          notes: string
+          status: string
+          student_id: string
+          task_id: string | null
+          timestamp: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          entry_date?: string
+          hours_worked?: number | null
+          id?: string
+          mood?: string | null
+          notes: string
+          status: string
+          student_id: string
+          task_id?: string | null
+          timestamp?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entry_date?: string
+          hours_worked?: number | null
+          id?: string
+          mood?: string | null
+          notes?: string
+          status?: string
+          student_id?: string
+          task_id?: string | null
+          timestamp?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitoring_entries_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitoring_entries_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offline_corrections: {
         Row: {
           accuracy_percentage: number | null
@@ -449,6 +509,7 @@ export type Database = {
           id: string
           is_pinned: boolean | null
           micro_topic_id: string | null
+          original_schedule_date: string | null
           pinned_note: string | null
           priority: string
           reference_links: Json | null
@@ -473,6 +534,7 @@ export type Database = {
           id?: string
           is_pinned?: boolean | null
           micro_topic_id?: string | null
+          original_schedule_date?: string | null
           pinned_note?: string | null
           priority?: string
           reference_links?: Json | null
@@ -497,6 +559,7 @@ export type Database = {
           id?: string
           is_pinned?: boolean | null
           micro_topic_id?: string | null
+          original_schedule_date?: string | null
           pinned_note?: string | null
           priority?: string
           reference_links?: Json | null

@@ -10,11 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { EnrollmentForm } from '@/components/forms/EnrollmentForm';
 import { useAppStore } from '@/stores/appStore';
+import { useSupabaseData } from '@/hooks/useSupabaseData';
 import { differenceInDays, isToday, parseISO, startOfDay } from 'date-fns';
 import { PinnedRemindersPanel } from '@/components/dashboard/PinnedRemindersPanel';
 import { RemindersPanel } from '@/components/reminders/RemindersPanel';
 
 export default function Dashboard() {
+  useSupabaseData(); // Fetch data from Supabase on mount
   const { students, tasks, monitoringEntries, removeStudent, pinnedReminders } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
