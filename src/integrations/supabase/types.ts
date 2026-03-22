@@ -103,6 +103,7 @@ export type Database = {
           student_id: string
           task_id: string | null
           timestamp: string
+          update_history: Json | null
           updated_at: string
           user_id: string
         }
@@ -117,6 +118,7 @@ export type Database = {
           student_id: string
           task_id?: string | null
           timestamp?: string
+          update_history?: Json | null
           updated_at?: string
           user_id: string
         }
@@ -131,6 +133,7 @@ export type Database = {
           student_id?: string
           task_id?: string | null
           timestamp?: string
+          update_history?: Json | null
           updated_at?: string
           user_id?: string
         }
@@ -419,6 +422,65 @@ export type Database = {
           },
         ]
       }
+      student_syllabus_progress: {
+        Row: {
+          completed_at: string | null
+          created_at: string | null
+          exam_id: string
+          id: string
+          is_completed: boolean | null
+          micro_topic_id: string | null
+          micro_topic_name: string | null
+          student_id: string
+          subject_id: string
+          subject_name: string
+          topic_id: string | null
+          topic_name: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string | null
+          exam_id: string
+          id?: string
+          is_completed?: boolean | null
+          micro_topic_id?: string | null
+          micro_topic_name?: string | null
+          student_id: string
+          subject_id: string
+          subject_name: string
+          topic_id?: string | null
+          topic_name?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string | null
+          exam_id?: string
+          id?: string
+          is_completed?: boolean | null
+          micro_topic_id?: string | null
+          micro_topic_name?: string | null
+          student_id?: string
+          subject_id?: string
+          subject_name?: string
+          topic_id?: string | null
+          topic_name?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_syllabus_progress_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       students: {
         Row: {
           category: string | null
@@ -431,6 +493,7 @@ export type Database = {
           form_data: Json | null
           free_time_hours: number | null
           id: string
+          is_old_student: boolean | null
           name: string
           optional_subject: string | null
           phone: string | null
@@ -456,6 +519,7 @@ export type Database = {
           form_data?: Json | null
           free_time_hours?: number | null
           id?: string
+          is_old_student?: boolean | null
           name: string
           optional_subject?: string | null
           phone?: string | null
@@ -481,6 +545,7 @@ export type Database = {
           form_data?: Json | null
           free_time_hours?: number | null
           id?: string
+          is_old_student?: boolean | null
           name?: string
           optional_subject?: string | null
           phone?: string | null
