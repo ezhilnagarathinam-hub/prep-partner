@@ -232,7 +232,7 @@ export default function CalendarPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg">
-                  {format(selectedDate, 'EEEE, MMMM dd, yyyy')}
+                  {format(selectedDate, 'EEEE, dd/MM/yyyy')}
                 </CardTitle>
                 <Button size="sm" variant="outline" onClick={() => openCreateDialog(selectedDate)}>
                   <Plus className="mr-1 h-3 w-3" />
