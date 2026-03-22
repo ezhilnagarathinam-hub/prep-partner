@@ -3,16 +3,28 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useAppStore } from '@/stores/appStore';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { Loader2, CalendarIcon, CheckCircle2 } from 'lucide-react';
+import { format, parse } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { toISODateString, formatDateDDMMYYYY } from '@/lib/dateUtils';
 
 interface MonitoringEntryFormProps {
   studentId: string;
   onSuccess?: () => void;
+  editEntry?: {
+    id: string;
+    taskId?: string;
+    status: string;
+    notes: string;
+    mood: string;
+    entryDate: string;
+  };
 }
 
 const moodOptions = [
@@ -23,25 +35,20 @@ const moodOptions = [
   { value: 'critical', label: '😰 Critical' },
 ];
 
-function formatDateString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-export function MonitoringEntryForm({ studentId, onSuccess }: MonitoringEntryFormProps) {
+export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: MonitoringEntryFormProps) {
   const { user } = useAuth();
   const { tasks } = useAppStore();
   const studentTasks = tasks.filter((t) => t.studentId === studentId);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date>(
+    editEntry?.entryDate ? parse(editEntry.entryDate, 'yyyy-MM-dd', new Date()) : new Date()
+  );
 
   const [formData, setFormData] = useState({
-    taskId: '',
-    status: '',
-    notes: '',
-    mood: '' as 'excellent' | 'good' | 'neutral' | 'struggling' | 'critical' | '',
-    entryDate: formatDateString(new Date()),
+    taskId: editEntry?.taskId || '',
+    status: editEntry?.status || '',
+    notes: editEntry?.notes || '',
+    mood: (editEntry?.mood || '') as 'excellent' | 'good' | 'neutral' | 'struggling' | 'critical' | '',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -58,22 +65,55 @@ export function MonitoringEntryForm({ studentId, onSuccess }: MonitoringEntryFor
     }
 
     setIsSubmitting(true);
+    const entryDate = toISODateString(selectedDate);
 
     try {
-      const { error } = await supabase.from('monitoring_entries').insert({
-        student_id: studentId,
-        user_id: user.id,
-        task_id: formData.taskId || null,
-        entry_date: formData.entryDate,
-        status: formData.status,
-        notes: formData.notes,
-        mood: formData.mood || null,
-      } as any);
+      if (editEntry) {
+        // Fetch current entry to preserve history
+        const { data: current } = await supabase
+          .from('monitoring_entries')
+          .select('notes, status, mood, update_history')
+          .eq('id', editEntry.id)
+          .single();
 
-      if (error) throw error;
+        const history = (current as any)?.update_history || [];
+        history.push({
+          notes: current?.notes,
+          status: current?.status,
+          mood: current?.mood,
+          updated_at: new Date().toISOString(),
+        });
 
-      toast.success('Monitoring entry added!');
-      setFormData({ taskId: '', status: '', notes: '', mood: '', entryDate: formatDateString(new Date()) });
+        const { error } = await supabase
+          .from('monitoring_entries')
+          .update({
+            task_id: formData.taskId || null,
+            entry_date: entryDate,
+            status: formData.status,
+            notes: formData.notes,
+            mood: formData.mood || null,
+            update_history: history,
+          } as any)
+          .eq('id', editEntry.id);
+
+        if (error) throw error;
+        toast.success('Entry updated! Previous version saved in history.');
+      } else {
+        const { error } = await supabase.from('monitoring_entries').insert({
+          student_id: studentId,
+          user_id: user.id,
+          task_id: formData.taskId || null,
+          entry_date: entryDate,
+          status: formData.status,
+          notes: formData.notes,
+          mood: formData.mood || null,
+        } as any);
+
+        if (error) throw error;
+        toast.success('Monitoring entry added!');
+      }
+
+      setFormData({ taskId: '', status: '', notes: '', mood: '' });
       onSuccess?.();
     } catch (err: any) {
       console.error('Error saving monitoring entry:', err);
@@ -85,32 +125,50 @@ export function MonitoringEntryForm({ studentId, onSuccess }: MonitoringEntryFor
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Date Picker */}
       <div className="space-y-2">
-        <Label htmlFor="entryDate">Entry Date *</Label>
-        <Input
-          id="entryDate"
-          type="date"
-          value={formData.entryDate}
-          onChange={(e) => setFormData((prev) => ({ ...prev, entryDate: e.target.value }))}
-          className="bg-muted/50"
-        />
+        <Label>Entry Date *</Label>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              className={cn('w-full justify-start text-left font-normal', !selectedDate && 'text-muted-foreground')}
+            >
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {selectedDate ? format(selectedDate, 'dd/MM/yyyy') : 'Pick a date'}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={selectedDate}
+              onSelect={(d) => d && setSelectedDate(d)}
+              initialFocus
+              className="p-3 pointer-events-auto"
+            />
+          </PopoverContent>
+        </Popover>
         <p className="text-xs text-muted-foreground">Change the date if entering data for a previous day</p>
       </div>
 
+      {/* Task Selection */}
       {studentTasks.length > 0 && (
         <div className="space-y-2">
-          <Label htmlFor="task">Related Task (Optional)</Label>
+          <Label>Related Task *</Label>
           <Select
             value={formData.taskId}
             onValueChange={(value) => setFormData((prev) => ({ ...prev, taskId: value }))}
           >
             <SelectTrigger className="bg-muted/50">
-              <SelectValue placeholder="Select a task" />
+              <SelectValue placeholder="Select a task to report on" />
             </SelectTrigger>
             <SelectContent>
               {studentTasks.map((task) => (
                 <SelectItem key={task.id} value={task.id}>
-                  {task.title}
+                  <div className="flex items-center gap-2">
+                    {task.status === 'completed' && <CheckCircle2 className="h-3 w-3 text-green-500" />}
+                    {task.title}
+                  </div>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -118,8 +176,9 @@ export function MonitoringEntryForm({ studentId, onSuccess }: MonitoringEntryFor
         </div>
       )}
 
+      {/* Status */}
       <div className="space-y-2">
-        <Label htmlFor="status">Current Status *</Label>
+        <Label>Current Status *</Label>
         <Select
           value={formData.status}
           onValueChange={(value) => setFormData((prev) => ({ ...prev, status: value }))}
@@ -137,8 +196,9 @@ export function MonitoringEntryForm({ studentId, onSuccess }: MonitoringEntryFor
         </Select>
       </div>
 
+      {/* Mood */}
       <div className="space-y-2">
-        <Label htmlFor="mood">Student Mood</Label>
+        <Label>Student Mood</Label>
         <Select
           value={formData.mood}
           onValueChange={(value: typeof formData.mood) =>
@@ -158,10 +218,10 @@ export function MonitoringEntryForm({ studentId, onSuccess }: MonitoringEntryFor
         </Select>
       </div>
 
+      {/* Notes */}
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes *</Label>
+        <Label>Notes *</Label>
         <Textarea
-          id="notes"
           placeholder="Enter monitoring notes..."
           value={formData.notes}
           onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
@@ -176,6 +236,8 @@ export function MonitoringEntryForm({ studentId, onSuccess }: MonitoringEntryFor
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Saving...
           </>
+        ) : editEntry ? (
+          'Update Entry'
         ) : (
           'Add Entry'
         )}
