@@ -72,8 +72,43 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     }
   };
 
+  const toggleSubjectCompletion = (subjectId: string) => {
+    const exam = selectedExam;
+    if (!exam) return;
+    const subject = exam.subjects.find(s => s.id === subjectId);
+    if (!subject) return;
+    
+    const isAllCompleted = subject.topics.every(t => 
+      t.microTopics.length === 0 
+        ? completedPortions[subjectId]?.[t.id]?.['_topic'] 
+        : t.microTopics.every(mt => completedPortions[subjectId]?.[t.id]?.[mt.id])
+    );
+
+    const newPortions = { ...completedPortions };
+    if (!newPortions[subjectId]) newPortions[subjectId] = {};
+    
+    subject.topics.forEach(t => {
+      if (!newPortions[subjectId][t.id]) newPortions[subjectId][t.id] = {};
+      if (t.microTopics.length === 0) {
+        newPortions[subjectId][t.id]['_topic'] = !isAllCompleted;
+      } else {
+        t.microTopics.forEach(mt => {
+          newPortions[subjectId][t.id][mt.id] = !isAllCompleted;
+        });
+      }
+    });
+    setCompletedPortions(newPortions);
+  };
+
+  const toggleMicroTopicCompletion = (subjectId: string, topicId: string, microTopicId: string) => {
+    const newPortions = { ...completedPortions };
+    if (!newPortions[subjectId]) newPortions[subjectId] = {};
+    if (!newPortions[subjectId][topicId]) newPortions[subjectId][topicId] = {};
+    newPortions[subjectId][topicId][microTopicId] = !newPortions[subjectId][topicId][microTopicId];
+    setCompletedPortions(newPortions);
+  };
+
   const validateAndShowConfirmation = () => {
-    // Validate required fields
     const missingFields = formFields
       .filter((field) => field.required && !formData[field.id])
       .map((field) => field.label);
@@ -88,7 +123,11 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
       return;
     }
 
-    setStep('confirm');
+    if (isOldStudent) {
+      setStep('syllabus');
+    } else {
+      setStep('confirm');
+    }
   };
 
   const handleSubmit = async () => {
