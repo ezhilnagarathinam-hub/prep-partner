@@ -14,6 +14,7 @@ import { useSupabaseData } from '@/hooks/useSupabaseData';
 import { differenceInDays, isToday, parseISO, startOfDay } from 'date-fns';
 import { PinnedRemindersPanel } from '@/components/dashboard/PinnedRemindersPanel';
 import { RemindersPanel } from '@/components/reminders/RemindersPanel';
+import { CalendarAlerts } from '@/components/dashboard/CalendarAlerts';
 
 export default function Dashboard() {
   useSupabaseData(); // Fetch data from Supabase on mount
@@ -115,6 +116,9 @@ export default function Dashboard() {
             variant="default"
           />
         </div>
+
+        {/* Calendar Alerts */}
+        <CalendarAlerts />
 
         {/* Reminders Panel */}
         <RemindersPanel />

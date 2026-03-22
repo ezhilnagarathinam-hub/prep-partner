@@ -11,20 +11,25 @@ import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { X, Check, Edit2, Loader2 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { X, Check, Edit2, Loader2, BookOpen } from 'lucide-react';
 
 interface EnrollmentFormProps {
   onSuccess?: () => void;
 }
 
-type FormStep = 'fill' | 'confirm';
+type FormStep = 'student-type' | 'fill' | 'syllabus' | 'confirm';
 
 export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const { user } = useAuth();
   const { formFields, exams, initializeSyllabusForStudent, addStudent } = useAppStore();
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [step, setStep] = useState<FormStep>('fill');
+  const [step, setStep] = useState<FormStep>('student-type');
+  const [isOldStudent, setIsOldStudent] = useState(false);
+  // Track completed portions for old students: { subjectId: { topicId: { microTopicId: boolean } } }
+  const [completedPortions, setCompletedPortions] = useState<Record<string, Record<string, Record<string, boolean>>>>({});
   
   // Enhanced student fields
   const [category, setCategory] = useState<'full-time' | 'coaching' | 'working-professional'>('full-time');
@@ -67,8 +72,43 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     }
   };
 
+  const toggleSubjectCompletion = (subjectId: string) => {
+    const exam = selectedExam;
+    if (!exam) return;
+    const subject = exam.subjects.find(s => s.id === subjectId);
+    if (!subject) return;
+    
+    const isAllCompleted = subject.topics.every(t => 
+      t.microTopics.length === 0 
+        ? completedPortions[subjectId]?.[t.id]?.['_topic'] 
+        : t.microTopics.every(mt => completedPortions[subjectId]?.[t.id]?.[mt.id])
+    );
+
+    const newPortions = { ...completedPortions };
+    if (!newPortions[subjectId]) newPortions[subjectId] = {};
+    
+    subject.topics.forEach(t => {
+      if (!newPortions[subjectId][t.id]) newPortions[subjectId][t.id] = {};
+      if (t.microTopics.length === 0) {
+        newPortions[subjectId][t.id]['_topic'] = !isAllCompleted;
+      } else {
+        t.microTopics.forEach(mt => {
+          newPortions[subjectId][t.id][mt.id] = !isAllCompleted;
+        });
+      }
+    });
+    setCompletedPortions(newPortions);
+  };
+
+  const toggleMicroTopicCompletion = (subjectId: string, topicId: string, microTopicId: string) => {
+    const newPortions = { ...completedPortions };
+    if (!newPortions[subjectId]) newPortions[subjectId] = {};
+    if (!newPortions[subjectId][topicId]) newPortions[subjectId][topicId] = {};
+    newPortions[subjectId][topicId][microTopicId] = !newPortions[subjectId][topicId][microTopicId];
+    setCompletedPortions(newPortions);
+  };
+
   const validateAndShowConfirmation = () => {
-    // Validate required fields
     const missingFields = formFields
       .filter((field) => field.required && !formData[field.id])
       .map((field) => field.label);
@@ -83,7 +123,11 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
       return;
     }
 
-    setStep('confirm');
+    if (isOldStudent) {
+      setStep('syllabus');
+    } else {
+      setStep('confirm');
+    }
   };
 
   const handleSubmit = async () => {
@@ -118,7 +162,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           priority_subjects: prioritySubjects,
           optional_subject: optionalSubject || null,
           form_data: formData,
-        })
+          is_old_student: isOldStudent,
+        } as any)
         .select()
         .single();
 
@@ -160,6 +205,50 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
         initializeSyllabusForStudent(newStudent.id, examId);
       }
 
+      // Save completed portions for old students to Supabase
+      if (isOldStudent && examId && selectedExam) {
+        const syllabusRows: any[] = [];
+        selectedExam.subjects.forEach(subject => {
+          subject.topics.forEach(topic => {
+            if (topic.microTopics.length === 0) {
+              const isCompleted = completedPortions[subject.id]?.[topic.id]?.['_topic'] || false;
+              syllabusRows.push({
+                student_id: newStudent.id,
+                user_id: user.id,
+                exam_id: examId,
+                subject_id: subject.id,
+                subject_name: subject.name,
+                topic_id: topic.id,
+                topic_name: topic.name,
+                is_completed: isCompleted,
+                completed_at: isCompleted ? new Date().toISOString() : null,
+              });
+            } else {
+              topic.microTopics.forEach(mt => {
+                const isCompleted = completedPortions[subject.id]?.[topic.id]?.[mt.id] || false;
+                syllabusRows.push({
+                  student_id: newStudent.id,
+                  user_id: user.id,
+                  exam_id: examId,
+                  subject_id: subject.id,
+                  subject_name: subject.name,
+                  topic_id: topic.id,
+                  topic_name: topic.name,
+                  micro_topic_id: mt.id,
+                  micro_topic_name: mt.name,
+                  is_completed: isCompleted,
+                  completed_at: isCompleted ? new Date().toISOString() : null,
+                });
+              });
+            }
+          });
+        });
+
+        if (syllabusRows.length > 0) {
+          await supabase.from('student_syllabus_progress').insert(syllabusRows);
+        }
+      }
+
       toast.success('Student enrolled successfully!');
       onSuccess?.();
     } catch (err) {
@@ -190,6 +279,127 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     'coaching': 'Coaching Goer',
     'working-professional': 'Working Professional',
   };
+
+  // Student Type Selection Step
+  if (step === 'student-type') {
+    return (
+      <div className="space-y-6 py-4">
+        <div className="text-center">
+          <h3 className="font-semibold text-lg text-foreground">Student Type</h3>
+          <p className="text-sm text-muted-foreground mt-1">Is this a new student or a continuing student?</p>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <button
+            type="button"
+            onClick={() => { setIsOldStudent(false); setStep('fill'); }}
+            className="flex flex-col items-center gap-3 rounded-xl border-2 border-border p-6 hover:border-primary transition-colors"
+          >
+            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+              <span className="text-2xl">🆕</span>
+            </div>
+            <span className="font-medium text-foreground">New Student</span>
+            <span className="text-xs text-muted-foreground text-center">Starting fresh preparation</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setIsOldStudent(true); setStep('fill'); }}
+            className="flex flex-col items-center gap-3 rounded-xl border-2 border-border p-6 hover:border-primary transition-colors"
+          >
+            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+              <span className="text-2xl">🔄</span>
+            </div>
+            <span className="font-medium text-foreground">Old Student</span>
+            <span className="text-xs text-muted-foreground text-center">Continuing / has completed portions</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Syllabus Completion Step (for old students)
+  if (step === 'syllabus') {
+    return (
+      <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold text-lg">Mark Completed Portions</h3>
+          <Button variant="ghost" size="sm" onClick={() => setStep('fill')}>
+            <Edit2 className="h-4 w-4 mr-1" />Back
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Check the subjects/topics already completed. Remaining topics will be assigned.
+        </p>
+
+        {selectedExam ? (
+          <Accordion type="multiple" className="space-y-2">
+            {selectedExam.subjects.map((subject) => {
+              const allMTs = subject.topics.flatMap(t => 
+                t.microTopics.length === 0 
+                  ? [{ sId: subject.id, tId: t.id, mtId: '_topic' }]
+                  : t.microTopics.map(mt => ({ sId: subject.id, tId: t.id, mtId: mt.id }))
+              );
+              const completedCount = allMTs.filter(x => completedPortions[x.sId]?.[x.tId]?.[x.mtId]).length;
+              const isAllDone = allMTs.length > 0 && completedCount === allMTs.length;
+
+              return (
+                <AccordionItem key={subject.id} value={subject.id} className="border border-border rounded-lg px-4">
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center gap-3 w-full pr-4">
+                      <Checkbox
+                        checked={isAllDone}
+                        onCheckedChange={() => toggleSubjectCompletion(subject.id)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <BookOpen className="h-4 w-4 text-primary" />
+                      <span className="font-medium flex-1 text-left">{subject.name}</span>
+                      <span className="text-xs text-muted-foreground">{completedCount}/{allMTs.length}</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-2 pb-4 pl-8">
+                    {subject.topics.map((topic) => (
+                      <div key={topic.id} className="space-y-1">
+                        <div className="font-medium text-sm text-foreground">{topic.name}</div>
+                        {topic.microTopics.length === 0 ? (
+                          <div className="flex items-center gap-2 ml-2">
+                            <Checkbox
+                              checked={completedPortions[subject.id]?.[topic.id]?.['_topic'] || false}
+                              onCheckedChange={() => toggleMicroTopicCompletion(subject.id, topic.id, '_topic')}
+                            />
+                            <span className="text-sm text-muted-foreground">Mark as completed</span>
+                          </div>
+                        ) : (
+                          <div className="space-y-1 ml-2">
+                            {topic.microTopics.map((mt) => (
+                              <div key={mt.id} className="flex items-center gap-2">
+                                <Checkbox
+                                  checked={completedPortions[subject.id]?.[topic.id]?.[mt.id] || false}
+                                  onCheckedChange={() => toggleMicroTopicCompletion(subject.id, topic.id, mt.id)}
+                                />
+                                <span className="text-sm">{mt.name}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </AccordionContent>
+                </AccordionItem>
+              );
+            })}
+          </Accordion>
+        ) : (
+          <p className="text-sm text-muted-foreground">No exam selected</p>
+        )}
+
+        <div className="flex gap-3 pt-2">
+          <Button variant="outline" className="flex-1" onClick={() => setStep('fill')}>Back</Button>
+          <Button className="flex-1" onClick={() => setStep('confirm')}>
+            Continue to Confirm
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   // Confirmation Step
   if (step === 'confirm') {

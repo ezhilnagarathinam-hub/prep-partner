@@ -1,25 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
-  ArrowLeft, 
-  Plus, 
-  Calendar,
-  FileText,
-  Clock,
-  Edit,
-  Trash2,
-  Pencil,
-  ExternalLink,
-  Image as ImageIcon,
-  FileIcon,
-  CalendarClock,
-  Loader2
+  ArrowLeft, Plus, Calendar, FileText, Clock, Edit, Trash2, Pencil,
+  ExternalLink, Image as ImageIcon, FileIcon, CalendarClock, Loader2,
+  CalendarIcon, History
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar as CalendarPicker } from '@/components/ui/calendar';
 import { StreakCalculator } from '@/components/student/StreakCalculator';
 import { MoodTracker } from '@/components/student/MoodTracker';
 import { TaskCompletionChart } from '@/components/student/TaskCompletionChart';
@@ -34,37 +26,27 @@ import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { format, parseISO } from 'date-fns';
-
-function formatLocalDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+import { format, parse, parseISO } from 'date-fns';
+import { formatDateDDMMYYYY, toISODateString } from '@/lib/dateUtils';
 
 export default function StudentPortal() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const { 
-    students, 
-    tasks, 
-    monitoringEntries, 
-    testResults, 
-    syllabusItems,
-    updateTask,
-    removeTask
+    students, tasks, monitoringEntries, testResults, syllabusItems,
+    updateTask, removeTask
   } = useAppStore();
   
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
   const [isMonitoringDialogOpen, setIsMonitoringDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<any>(null);
+  const [editingMonitoringEntry, setEditingMonitoringEntry] = useState<any>(null);
   const [rescheduleTaskId, setRescheduleTaskId] = useState<string | null>(null);
-  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleDate, setRescheduleDate] = useState<Date | undefined>();
   const [loading, setLoading] = useState(true);
-  const [monitoringDateFilter, setMonitoringDateFilter] = useState('');
+  const [monitoringFilterDate, setMonitoringFilterDate] = useState<Date | undefined>();
+  const [showHistory, setShowHistory] = useState<string | null>(null);
 
-  // Fetch data from Supabase
   const fetchData = useCallback(async () => {
     if (!user || !id) return;
     setLoading(true);
@@ -77,27 +59,18 @@ export default function StudentPortal() {
 
       if (studentsRes.data) {
         const mapped = (studentsRes.data as any[]).map((s: any) => ({
-          id: s.id,
-          name: s.name,
-          email: s.email || '',
-          phone: s.phone || '',
-          enrollmentDate: s.enrollment_date,
-          status: s.status as any,
+          id: s.id, name: s.name, email: s.email || '', phone: s.phone || '',
+          enrollmentDate: s.enrollment_date, status: s.status as any,
           formData: s.form_data || {},
           category: (s.category || 'full-time') as 'full-time' | 'coaching' | 'working-professional',
           examId: s.exam_id || undefined,
           potentialLevel: (s.potential_level || 'beginner') as 'beginner' | 'intermediate' | 'advanced',
           defaultAvailableHours: s.default_available_hours || 6,
-          wakeUpTime: s.wake_up_time || '06:00',
-          sleepTime: s.sleep_time || '22:00',
-          workStartTime: s.work_start_time || undefined,
-          workEndTime: s.work_end_time || undefined,
-          freeTimeHours: s.free_time_hours || 2,
-          materials: {},
-          favoriteSubjects: s.favorite_subjects || [],
-          weakSubjects: s.weak_subjects || [],
-          prioritySubjects: s.priority_subjects || [],
-          optionalSubject: s.optional_subject || undefined,
+          wakeUpTime: s.wake_up_time || '06:00', sleepTime: s.sleep_time || '22:00',
+          workStartTime: s.work_start_time || undefined, workEndTime: s.work_end_time || undefined,
+          freeTimeHours: s.free_time_hours || 2, materials: {},
+          favoriteSubjects: s.favorite_subjects || [], weakSubjects: s.weak_subjects || [],
+          prioritySubjects: s.priority_subjects || [], optionalSubject: s.optional_subject || undefined,
           timeSlots: [],
         }));
         useAppStore.setState({ students: mapped });
@@ -105,42 +78,26 @@ export default function StudentPortal() {
 
       if (tasksRes.data) {
         const mapped = (tasksRes.data as any[]).map((t: any) => ({
-          id: t.id,
-          studentId: t.student_id,
-          title: t.title,
-          description: t.description || '',
-          deadline: t.deadline || '',
-          status: t.status as any,
-          priority: t.priority as any,
-          createdAt: t.created_at,
-          completedAt: t.completed_at || undefined,
-          examId: t.exam_id || undefined,
-          subjectId: t.subject_id || undefined,
-          topicId: t.topic_id || undefined,
-          microTopicId: t.micro_topic_id || undefined,
-          scheduleDate: t.schedule_date || '',
-          estimatedTime: t.estimated_time || 30,
-          actualTime: t.actual_time || undefined,
-          isPinned: t.is_pinned || false,
-          pinnedNote: t.pinned_note || undefined,
-          scheduleGroupId: t.schedule_group_id || undefined,
-          referenceLinks: t.reference_links || [],
-          originalScheduleDate: t.original_schedule_date || undefined,
+          id: t.id, studentId: t.student_id, title: t.title,
+          description: t.description || '', deadline: t.deadline || '',
+          status: t.status as any, priority: t.priority as any,
+          createdAt: t.created_at, completedAt: t.completed_at || undefined,
+          examId: t.exam_id || undefined, subjectId: t.subject_id || undefined,
+          topicId: t.topic_id || undefined, microTopicId: t.micro_topic_id || undefined,
+          scheduleDate: t.schedule_date || '', estimatedTime: t.estimated_time || 30,
+          actualTime: t.actual_time || undefined, isPinned: t.is_pinned || false,
+          pinnedNote: t.pinned_note || undefined, scheduleGroupId: t.schedule_group_id || undefined,
+          referenceLinks: t.reference_links || [], originalScheduleDate: t.original_schedule_date || undefined,
         }));
         useAppStore.setState({ tasks: mapped });
       }
 
       if (monitoringRes.data) {
         const mapped = (monitoringRes.data as any[]).map((e: any) => ({
-          id: e.id,
-          studentId: e.student_id,
-          taskId: e.task_id || undefined,
-          timestamp: e.timestamp,
-          entryDate: e.entry_date,
-          status: e.status,
-          notes: e.notes,
-          mood: e.mood as any,
-          hoursWorked: e.hours_worked || undefined,
+          id: e.id, studentId: e.student_id, taskId: e.task_id || undefined,
+          timestamp: e.timestamp, entryDate: e.entry_date, status: e.status,
+          notes: e.notes, mood: e.mood as any, hoursWorked: e.hours_worked || undefined,
+          updateHistory: e.update_history || [],
         }));
         useAppStore.setState({ monitoringEntries: mapped });
       }
@@ -151,9 +108,7 @@ export default function StudentPortal() {
     }
   }, [user, id]);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const student = students.find((s) => s.id === id);
   const studentTasks = tasks.filter((t) => t.studentId === id);
@@ -161,12 +116,9 @@ export default function StudentPortal() {
   const studentTests = testResults.filter((t) => t.studentId === id);
   const studentSyllabus = syllabusItems.filter((s) => s.studentId === id);
 
-  // Separate pending/rescheduled tasks
   const pendingTasks = studentTasks.filter(t => t.status === 'pending' || t.status === 'in-progress');
-  const completedTasks = studentTasks.filter(t => t.status === 'completed');
   const rescheduledTasks = studentTasks.filter(t => (t as any).originalScheduleDate && (t as any).originalScheduleDate !== t.scheduleDate);
 
-  // Group tasks by schedule date
   const tasksByDate = studentTasks.reduce((acc, task) => {
     const date = task.scheduleDate || 'unscheduled';
     if (!acc[date]) acc[date] = [];
@@ -174,18 +126,23 @@ export default function StudentPortal() {
     return acc;
   }, {} as Record<string, typeof studentTasks>);
 
-  // Filter monitoring entries by date
+  const monitoringDateFilter = monitoringFilterDate ? toISODateString(monitoringFilterDate) : '';
   const filteredMonitoring = monitoringDateFilter
     ? studentMonitoring.filter((e) => (e as any).entryDate === monitoringDateFilter)
     : studentMonitoring;
 
-  // Group monitoring entries by date
   const monitoringByDate = filteredMonitoring.reduce((acc, entry) => {
     const date = (entry as any).entryDate || entry.timestamp.split('T')[0];
     if (!acc[date]) acc[date] = [];
     acc[date].push(entry);
     return acc;
   }, {} as Record<string, typeof studentMonitoring>);
+
+  const getTaskName = (taskId?: string) => {
+    if (!taskId) return null;
+    const task = studentTasks.find(t => t.id === taskId);
+    return task?.title || 'Unknown Task';
+  };
 
   if (loading) {
     return (
@@ -202,9 +159,7 @@ export default function StudentPortal() {
       <MainLayout>
         <div className="flex flex-col items-center justify-center py-20">
           <h2 className="text-xl font-semibold">Student not found</h2>
-          <Link to="/" className="mt-4 text-primary hover:underline">
-            Return to Dashboard
-          </Link>
+          <Link to="/" className="mt-4 text-primary hover:underline">Return to Dashboard</Link>
         </div>
       </MainLayout>
     );
@@ -214,10 +169,8 @@ export default function StudentPortal() {
     try {
       const updateData: any = { status };
       if (status === 'completed') updateData.completed_at = new Date().toISOString();
-      
       const { error } = await supabase.from('tasks').update(updateData).eq('id', taskId);
       if (error) throw error;
-
       updateTask(taskId, { 
         status: status as 'pending' | 'in-progress' | 'completed' | 'overdue',
         completedAt: status === 'completed' ? new Date().toISOString() : undefined
@@ -236,18 +189,18 @@ export default function StudentPortal() {
     try {
       const task = studentTasks.find(t => t.id === taskId);
       const originalDate = (task as any)?.originalScheduleDate || task?.scheduleDate;
+      const newDate = toISODateString(rescheduleDate);
 
       const { error } = await supabase.from('tasks').update({
-        schedule_date: rescheduleDate,
+        schedule_date: newDate,
         original_schedule_date: originalDate,
       } as any).eq('id', taskId);
 
       if (error) throw error;
-
-      updateTask(taskId, { scheduleDate: rescheduleDate } as any);
+      updateTask(taskId, { scheduleDate: newDate } as any);
       toast.success('Task rescheduled!');
       setRescheduleTaskId(null);
-      setRescheduleDate('');
+      setRescheduleDate(undefined);
       fetchData();
     } catch (err: any) {
       toast.error(err.message || 'Failed to reschedule');
@@ -274,7 +227,7 @@ export default function StudentPortal() {
   const statusColors: Record<string, string> = {
     pending: 'bg-muted text-muted-foreground',
     'in-progress': 'bg-primary/20 text-primary',
-    completed: 'bg-success/20 text-success',
+    completed: 'bg-green-500/20 text-green-600',
     overdue: 'bg-destructive/20 text-destructive',
   };
 
@@ -292,19 +245,14 @@ export default function StudentPortal() {
           {(task as any).originalScheduleDate && (task as any).originalScheduleDate !== task.scheduleDate && (
             <p className="text-xs text-warning flex items-center gap-1">
               <CalendarClock className="h-3 w-3" />
-              Rescheduled from {(task as any).originalScheduleDate}
+              Rescheduled from {formatDateDDMMYYYY((task as any).originalScheduleDate)}
             </p>
           )}
           {task.referenceLinks && task.referenceLinks.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap">
               {(task.referenceLinks as any[]).map((link: any, i: number) => (
-                <a
-                  key={i}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                >
+                <a key={i} href={link.url} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
                   {link.type === 'image' ? <ImageIcon className="h-3 w-3" /> : link.type === 'file' ? <FileIcon className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />}
                   {link.label || 'Reference'}
                 </a>
@@ -318,23 +266,20 @@ export default function StudentPortal() {
             {task.scheduleDate && (
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Calendar className="h-3 w-3" />
-                <span>{task.scheduleDate}</span>
+                <span>{formatDateDDMMYYYY(task.scheduleDate)}</span>
               </div>
             )}
             {task.deadline && (
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock className="h-3 w-3" />
-                <span>Due {task.deadline}</span>
+                <span>Due {formatDateDDMMYYYY(task.deadline)}</span>
               </div>
             )}
           </div>
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
-        <Select
-          value={task.status}
-          onValueChange={(value) => handleStatusChange(task.id, value)}
-        >
+        <Select value={task.status} onValueChange={(value) => handleStatusChange(task.id, value)}>
           <SelectTrigger className={cn('w-32 text-xs', statusColors[task.status] || '')}>
             <SelectValue />
           </SelectTrigger>
@@ -347,60 +292,49 @@ export default function StudentPortal() {
         </Select>
         {rescheduleTaskId === task.id ? (
           <div className="flex items-center gap-1">
-            <Input
-              type="date"
-              value={rescheduleDate}
-              onChange={(e) => setRescheduleDate(e.target.value)}
-              className="h-8 w-36 text-xs"
-            />
-            <Button size="sm" className="h-8 text-xs" onClick={() => handleReschedule(task.id)}>
-              Save
-            </Button>
-            <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setRescheduleTaskId(null)}>
-              ✕
-            </Button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 w-36 text-xs">
+                  <CalendarIcon className="mr-1 h-3 w-3" />
+                  {rescheduleDate ? format(rescheduleDate, 'dd/MM/yyyy') : 'Pick date'}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <CalendarPicker
+                  mode="single"
+                  selected={rescheduleDate}
+                  onSelect={setRescheduleDate}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
+            <Button size="sm" className="h-8 text-xs" onClick={() => handleReschedule(task.id)}>Save</Button>
+            <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setRescheduleTaskId(null)}>✕</Button>
           </div>
         ) : (
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Reschedule"
+          <Button variant="ghost" size="icon" title="Reschedule"
             onClick={() => {
               setRescheduleTaskId(task.id);
-              setRescheduleDate(task.scheduleDate || '');
-            }}
-          >
+              setRescheduleDate(task.scheduleDate ? parse(task.scheduleDate, 'yyyy-MM-dd', new Date()) : undefined);
+            }}>
             <CalendarClock className="h-4 w-4 text-muted-foreground" />
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
+        <Button variant="ghost" size="icon"
           onClick={() => {
             setEditingTask({
-              id: task.id,
-              title: task.title,
-              description: task.description,
-              deadline: task.deadline,
-              priority: task.priority,
-              scheduleDate: task.scheduleDate,
-              estimatedTime: task.estimatedTime,
-              subjectId: task.subjectId,
-              topicId: task.topicId,
-              microTopicId: task.microTopicId,
-              status: task.status,
-              referenceLinks: task.referenceLinks || [],
+              id: task.id, title: task.title, description: task.description,
+              deadline: task.deadline, priority: task.priority, scheduleDate: task.scheduleDate,
+              estimatedTime: task.estimatedTime, subjectId: task.subjectId,
+              topicId: task.topicId, microTopicId: task.microTopicId,
+              status: task.status, referenceLinks: task.referenceLinks || [],
             });
             setIsTaskDialogOpen(true);
-          }}
-        >
+          }}>
           <Pencil className="h-4 w-4 text-muted-foreground" />
         </Button>
-        <Button 
-          variant="ghost" 
-          size="icon"
-          onClick={() => handleDeleteTask(task.id)}
-        >
+        <Button variant="ghost" size="icon" onClick={() => handleDeleteTask(task.id)}>
           <Trash2 className="h-4 w-4 text-destructive" />
         </Button>
       </div>
@@ -413,9 +347,7 @@ export default function StudentPortal() {
         {/* Header */}
         <div className="flex items-center gap-4">
           <Link to="/">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
+            <Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>
           <div className="flex-1">
             <div className="flex items-center gap-3">
@@ -429,29 +361,26 @@ export default function StudentPortal() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Dialog open={isMonitoringDialogOpen} onOpenChange={setIsMonitoringDialogOpen}>
+            <Dialog open={isMonitoringDialogOpen} onOpenChange={(open) => { setIsMonitoringDialogOpen(open); if (!open) setEditingMonitoringEntry(null); }}>
               <DialogTrigger asChild>
                 <Button variant="outline">
-                  <Edit className="mr-2 h-4 w-4" />
-                  Add Entry
+                  <Edit className="mr-2 h-4 w-4" />Add Entry
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Add Monitoring Entry</DialogTitle>
+                  <DialogTitle>{editingMonitoringEntry ? 'Update Monitoring Entry' : 'Add Monitoring Entry'}</DialogTitle>
                 </DialogHeader>
                 <MonitoringEntryForm 
                   studentId={student.id} 
-                  onSuccess={() => { setIsMonitoringDialogOpen(false); fetchData(); }} 
+                  onSuccess={() => { setIsMonitoringDialogOpen(false); setEditingMonitoringEntry(null); fetchData(); }}
+                  editEntry={editingMonitoringEntry}
                 />
               </DialogContent>
             </Dialog>
             <Dialog open={isTaskDialogOpen} onOpenChange={(open) => { setIsTaskDialogOpen(open); if (!open) setEditingTask(null); }}>
               <DialogTrigger asChild>
-                <Button variant="glow">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Task
-                </Button>
+                <Button variant="glow"><Plus className="mr-2 h-4 w-4" />Add Task</Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
@@ -475,7 +404,6 @@ export default function StudentPortal() {
           <TestMarksChart results={studentTests} />
         </div>
 
-        {/* Syllabus Progress */}
         <SyllabusProgress items={studentSyllabus} />
 
         {/* Tabs */}
@@ -496,7 +424,7 @@ export default function StudentPortal() {
                     <div key={date} className="space-y-3">
                       <h3 className="font-semibold text-foreground flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-primary" />
-                        {date === 'unscheduled' ? 'Unscheduled' : date}
+                        {date === 'unscheduled' ? 'Unscheduled' : formatDateDDMMYYYY(date)}
                         <span className="text-xs text-muted-foreground font-normal">({dateTasks.length} tasks)</span>
                       </h3>
                       {dateTasks.map(renderTaskCard)}
@@ -542,15 +470,26 @@ export default function StudentPortal() {
             <div className="flex items-center gap-4">
               <div className="space-y-1">
                 <Label className="text-xs">Filter by Date</Label>
-                <Input
-                  type="date"
-                  value={monitoringDateFilter}
-                  onChange={(e) => setMonitoringDateFilter(e.target.value)}
-                  className="h-9 w-44 bg-muted/50"
-                />
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="h-9 w-52 justify-start text-left text-sm">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {monitoringFilterDate ? format(monitoringFilterDate, 'dd/MM/yyyy') : 'All dates'}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <CalendarPicker
+                      mode="single"
+                      selected={monitoringFilterDate}
+                      onSelect={setMonitoringFilterDate}
+                      initialFocus
+                      className="p-3 pointer-events-auto"
+                    />
+                  </PopoverContent>
+                </Popover>
               </div>
-              {monitoringDateFilter && (
-                <Button variant="ghost" size="sm" className="mt-5" onClick={() => setMonitoringDateFilter('')}>
+              {monitoringFilterDate && (
+                <Button variant="ghost" size="sm" className="mt-5" onClick={() => setMonitoringFilterDate(undefined)}>
                   Clear Filter
                 </Button>
               )}
@@ -564,35 +503,77 @@ export default function StudentPortal() {
                     <div key={date} className="space-y-3">
                       <h3 className="font-semibold text-foreground flex items-center gap-2 border-b border-border pb-2">
                         <Calendar className="h-4 w-4 text-primary" />
-                        {date}
+                        {formatDateDDMMYYYY(date)}
                         <span className="text-xs text-muted-foreground font-normal">({entries.length} entries)</span>
                       </h3>
                       {entries.map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="rounded-xl border border-border bg-card p-4"
-                        >
+                        <div key={entry.id} className="rounded-xl border border-border bg-card p-4">
                           <div className="flex items-start justify-between">
-                            <div>
-                              <div className="flex items-center gap-2">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <span className="rounded-full bg-primary/20 px-2 py-0.5 text-xs font-medium text-primary">
                                   {entry.status}
                                 </span>
                                 {entry.mood && (
                                   <span className="text-lg">
-                                    {entry.mood === 'excellent' && '😄'}
-                                    {entry.mood === 'good' && '🙂'}
-                                    {entry.mood === 'neutral' && '😐'}
-                                    {entry.mood === 'struggling' && '😟'}
-                                    {entry.mood === 'critical' && '😰'}
+                                    {entry.mood === 'excellent' ? '😄' : entry.mood === 'good' ? '🙂' : entry.mood === 'neutral' ? '😐' : entry.mood === 'struggling' ? '😟' : entry.mood === 'critical' ? '😰' : ''}
+                                  </span>
+                                )}
+                                {(entry as any).taskId && (
+                                  <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">
+                                    📋 {getTaskName((entry as any).taskId)}
                                   </span>
                                 )}
                               </div>
                               <p className="mt-2 text-sm text-foreground">{entry.notes}</p>
+                              
+                              {/* Update History */}
+                              {(entry as any).updateHistory && (entry as any).updateHistory.length > 0 && (
+                                <div className="mt-2">
+                                  <button
+                                    onClick={() => setShowHistory(showHistory === entry.id ? null : entry.id)}
+                                    className="text-xs text-primary hover:underline flex items-center gap-1"
+                                  >
+                                    <History className="h-3 w-3" />
+                                    {(entry as any).updateHistory.length} previous update(s)
+                                  </button>
+                                  {showHistory === entry.id && (
+                                    <div className="mt-2 space-y-2 pl-3 border-l-2 border-muted">
+                                      {((entry as any).updateHistory as any[]).map((h: any, i: number) => (
+                                        <div key={i} className="text-xs text-muted-foreground">
+                                          <span className="font-medium">{formatDateDDMMYYYY(h.updated_at?.split('T')[0])} {h.updated_at ? new Date(h.updated_at).toLocaleTimeString() : ''}</span>
+                                          <p>Status: {h.status} | {h.notes}</p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                            <span className="text-xs text-muted-foreground">
-                              {new Date(entry.timestamp).toLocaleTimeString()}
-                            </span>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7"
+                                title="Edit entry"
+                                onClick={() => {
+                                  setEditingMonitoringEntry({
+                                    id: entry.id,
+                                    taskId: (entry as any).taskId,
+                                    status: entry.status,
+                                    notes: entry.notes,
+                                    mood: entry.mood || '',
+                                    entryDate: (entry as any).entryDate || entry.timestamp.split('T')[0],
+                                  });
+                                  setIsMonitoringDialogOpen(true);
+                                }}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </Button>
+                              <span className="text-xs text-muted-foreground">
+                                {new Date(entry.timestamp).toLocaleTimeString()}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -604,7 +585,7 @@ export default function StudentPortal() {
                 <FileText className="h-10 w-10 text-muted-foreground/50" />
                 <h3 className="mt-3 font-medium text-foreground">No monitoring entries</h3>
                 <p className="text-sm text-muted-foreground">
-                  {monitoringDateFilter ? 'No entries for this date' : 'Add an entry to track progress'}
+                  {monitoringFilterDate ? 'No entries for this date' : 'Add an entry to track progress'}
                 </p>
               </div>
             )}
@@ -616,9 +597,7 @@ export default function StudentPortal() {
               <div className="grid gap-4 md:grid-cols-2">
                 {Object.entries(student.formData).map(([key, value]) => (
                   <div key={key} className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                      Field {key}
-                    </p>
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Field {key}</p>
                     <p className="text-foreground">{value || '-'}</p>
                   </div>
                 ))}

@@ -204,7 +204,7 @@ export default function CalendarPage() {
               <div className="flex flex-wrap gap-2">
                 {urgentReminders.map(r => (
                   <Badge key={r.id} variant="destructive" className="py-1 px-3">
-                    {r.title} — {format(parseISO(r.event_date), 'MMM dd')}
+                    {r.title} — {format(parseISO(r.event_date), 'dd/MM/yyyy')}
                   </Badge>
                 ))}
               </div>
@@ -232,7 +232,7 @@ export default function CalendarPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg">
-                  {format(selectedDate, 'EEEE, MMMM dd, yyyy')}
+                  {format(selectedDate, 'EEEE, dd/MM/yyyy')}
                 </CardTitle>
                 <Button size="sm" variant="outline" onClick={() => openCreateDialog(selectedDate)}>
                   <Plus className="mr-1 h-3 w-3" />
