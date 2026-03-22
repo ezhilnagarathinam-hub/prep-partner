@@ -204,7 +204,7 @@ export default function CalendarPage() {
               <div className="flex flex-wrap gap-2">
                 {urgentReminders.map(r => (
                   <Badge key={r.id} variant="destructive" className="py-1 px-3">
-                    {r.title} — {format(parseISO(r.event_date), 'MMM dd')}
+                    {r.title} — {format(parseISO(r.event_date), 'dd/MM/yyyy')}
                   </Badge>
                 ))}
               </div>
