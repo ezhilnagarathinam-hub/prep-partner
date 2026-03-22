@@ -162,7 +162,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           priority_subjects: prioritySubjects,
           optional_subject: optionalSubject || null,
           form_data: formData,
-        })
+          is_old_student: isOldStudent,
+        } as any)
         .select()
         .single();
 
