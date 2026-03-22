@@ -26,7 +26,10 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const { formFields, exams, initializeSyllabusForStudent, addStudent } = useAppStore();
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [step, setStep] = useState<FormStep>('fill');
+  const [step, setStep] = useState<FormStep>('student-type');
+  const [isOldStudent, setIsOldStudent] = useState(false);
+  // Track completed portions for old students: { subjectId: { topicId: { microTopicId: boolean } } }
+  const [completedPortions, setCompletedPortions] = useState<Record<string, Record<string, Record<string, boolean>>>>({});
   
   // Enhanced student fields
   const [category, setCategory] = useState<'full-time' | 'coaching' | 'working-professional'>('full-time');
