@@ -205,6 +205,50 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
         initializeSyllabusForStudent(newStudent.id, examId);
       }
 
+      // Save completed portions for old students to Supabase
+      if (isOldStudent && examId && selectedExam) {
+        const syllabusRows: any[] = [];
+        selectedExam.subjects.forEach(subject => {
+          subject.topics.forEach(topic => {
+            if (topic.microTopics.length === 0) {
+              const isCompleted = completedPortions[subject.id]?.[topic.id]?.['_topic'] || false;
+              syllabusRows.push({
+                student_id: newStudent.id,
+                user_id: user.id,
+                exam_id: examId,
+                subject_id: subject.id,
+                subject_name: subject.name,
+                topic_id: topic.id,
+                topic_name: topic.name,
+                is_completed: isCompleted,
+                completed_at: isCompleted ? new Date().toISOString() : null,
+              });
+            } else {
+              topic.microTopics.forEach(mt => {
+                const isCompleted = completedPortions[subject.id]?.[topic.id]?.[mt.id] || false;
+                syllabusRows.push({
+                  student_id: newStudent.id,
+                  user_id: user.id,
+                  exam_id: examId,
+                  subject_id: subject.id,
+                  subject_name: subject.name,
+                  topic_id: topic.id,
+                  topic_name: topic.name,
+                  micro_topic_id: mt.id,
+                  micro_topic_name: mt.name,
+                  is_completed: isCompleted,
+                  completed_at: isCompleted ? new Date().toISOString() : null,
+                });
+              });
+            }
+          });
+        });
+
+        if (syllabusRows.length > 0) {
+          await supabase.from('student_syllabus_progress').insert(syllabusRows);
+        }
+      }
+
       toast.success('Student enrolled successfully!');
       onSuccess?.();
     } catch (err) {
