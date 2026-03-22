@@ -19,7 +19,7 @@ interface EnrollmentFormProps {
   onSuccess?: () => void;
 }
 
-type FormStep = 'fill' | 'confirm';
+type FormStep = 'student-type' | 'fill' | 'syllabus' | 'confirm';
 
 export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const { user } = useAuth();
