@@ -117,6 +117,9 @@ export default function Dashboard() {
           />
         </div>
 
+        {/* Calendar Alerts */}
+        <CalendarAlerts />
+
         {/* Reminders Panel */}
         <RemindersPanel />
 
