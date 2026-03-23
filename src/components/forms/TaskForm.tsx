@@ -412,8 +412,21 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                 <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => addReferenceLink(task.id, 'link')}>
                   <LinkIcon className="h-3 w-3 mr-1" /> Link
                 </Button>
+                <label className="inline-flex items-center gap-1 cursor-pointer text-xs px-2 h-6 rounded-md hover:bg-secondary text-muted-foreground hover:text-secondary-foreground transition-colors">
+                  <ImageIcon className="h-3 w-3" /> Image
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".jpg,.jpeg,.png,.gif,.webp,.svg"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) await handleImageUpload(task.id, file);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
                 <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => addReferenceLink(task.id, 'image')}>
-                  <ImageIcon className="h-3 w-3 mr-1" /> Image
+                  <LinkIcon className="h-3 w-3 mr-1" /> Image URL
                 </Button>
                 <label className="inline-flex items-center gap-1 cursor-pointer text-xs px-2 h-6 rounded-md hover:bg-secondary text-muted-foreground hover:text-secondary-foreground transition-colors">
                   <Upload className="h-3 w-3" /> File
