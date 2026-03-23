@@ -16,6 +16,7 @@ import { StreakCalculator } from '@/components/student/StreakCalculator';
 import { MoodTracker } from '@/components/student/MoodTracker';
 import { TaskCompletionChart } from '@/components/student/TaskCompletionChart';
 import { SyllabusProgress } from '@/components/student/SyllabusProgress';
+import { ConsolidatedTaskCopy } from '@/components/dashboard/ConsolidatedTaskCopy';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
