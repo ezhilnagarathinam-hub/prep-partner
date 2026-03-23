@@ -93,11 +93,35 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
     }]);
   };
 
-  const addReferenceLink = (taskId: string, type: 'link' | 'image') => {
+  const addReferenceLink = (taskId: string, type: 'link' | 'image' | 'file') => {
     setTasks(tasks.map(t => t.id === taskId ? {
       ...t,
       referenceLinks: [...t.referenceLinks, { url: '', label: '', type }]
     } : t));
+  };
+
+  const handleImageUpload = async (taskId: string, file: File) => {
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error('File must be under 20MB');
+      return;
+    }
+    const filePath = `${crypto.randomUUID()}-${file.name}`;
+    toast.loading('Uploading image...', { id: 'img-upload' });
+    const { data, error } = await supabase.storage
+      .from('task-references')
+      .upload(filePath, file);
+    if (error) {
+      toast.error('Upload failed: ' + error.message, { id: 'img-upload' });
+      return;
+    }
+    const { data: urlData } = supabase.storage
+      .from('task-references')
+      .getPublicUrl(data.path);
+    setTasks(prev => prev.map(t => t.id === taskId ? {
+      ...t,
+      referenceLinks: [...t.referenceLinks, { url: urlData.publicUrl, label: file.name, type: 'image' as const }]
+    } : t));
+    toast.success('Image uploaded!', { id: 'img-upload' });
   };
 
   const updateReferenceLink = (taskId: string, index: number, field: keyof ReferenceLink, value: string) => {
