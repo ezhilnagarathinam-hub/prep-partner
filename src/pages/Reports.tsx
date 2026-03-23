@@ -1,22 +1,50 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { FileText, Download, Eye, CheckCircle, Clock, Search } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { FileText, Download, Eye, CheckCircle, Clock, Search, Loader2, Tag } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 import { useAppStore } from '@/stores/appStore';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { formatDateDDMMYYYY } from '@/lib/dateUtils';
+
+interface DBReport {
+  id: string;
+  student_id: string;
+  user_id: string;
+  generated_at: string;
+  completion_rate: number;
+  ai_analysis: string;
+  ppm_review: string;
+  status: string;
+}
 
 export default function Reports() {
-  const { students, tasks, monitoringEntries, reports, addReport, updateReport } = useAppStore();
+  const { user } = useAuth();
+  const { students, tasks, monitoringEntries } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState('');
   const [ppmReview, setPpmReview] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [dbReports, setDbReports] = useState<DBReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [currentReportId, setCurrentReportId] = useState<string | null>(null);
+
+  const fetchReports = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    const { data } = await supabase.from('reports').select('*').eq('user_id', user.id).order('generated_at', { ascending: false });
+    setDbReports((data || []) as DBReport[]);
+    setLoading(false);
+  }, [user]);
+
+  useEffect(() => { fetchReports(); }, [fetchReports]);
 
   const filteredStudents = students.filter(
     (student) =>
@@ -25,21 +53,17 @@ export default function Reports() {
   );
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
-  const studentReport = reports.find((r) => r.studentId === selectedStudentId);
   const studentTasks = tasks.filter((t) => t.studentId === selectedStudentId);
   const studentMonitoring = monitoringEntries.filter((e) => e.studentId === selectedStudentId);
 
   const getCompletionRate = (studentId: string) => {
-    const studentTasks = tasks.filter((t) => t.studentId === studentId);
-    if (studentTasks.length === 0) return 0;
-    const completed = studentTasks.filter((t) => t.status === 'completed').length;
-    return Math.round((completed / studentTasks.length) * 100);
+    const sTasks = tasks.filter((t) => t.studentId === studentId);
+    if (sTasks.length === 0) return 0;
+    return Math.round((sTasks.filter((t) => t.status === 'completed').length / sTasks.length) * 100);
   };
 
   const generateAIAnalysis = () => {
     setIsGenerating(true);
-    
-    // Simulate AI analysis generation
     setTimeout(() => {
       const completionRate = getCompletionRate(selectedStudentId!);
       const totalTasks = studentTasks.length;
@@ -47,130 +71,162 @@ export default function Reports() {
       const moodEntries = studentMonitoring.filter((e) => e.mood);
       const lastMood = moodEntries[moodEntries.length - 1]?.mood || 'neutral';
 
-      const analysis = `## Performance Analysis for ${selectedStudent?.name}
-
-### Overall Progress
-- **Completion Rate:** ${completionRate}%
-- **Tasks Completed:** ${completedTasks} out of ${totalTasks}
-- **Current Status:** ${selectedStudent?.status}
-
-### Key Observations
-${completionRate >= 80 
-  ? '✅ Excellent progress! The student is on track and meeting deadlines consistently.'
-  : completionRate >= 50
-  ? '⚠️ Moderate progress. The student shows potential but needs more consistent effort.'
-  : '❌ Needs attention. The student is falling behind on scheduled tasks.'}
-
-### Mood & Engagement Analysis
-Based on ${moodEntries.length} mood check-ins, the student's current emotional state appears to be "${lastMood}".
-${lastMood === 'excellent' || lastMood === 'good'
-  ? 'The positive mood indicates good engagement and motivation.'
-  : lastMood === 'struggling' || lastMood === 'critical'
-  ? 'Consider scheduling a one-on-one session to address any concerns.'
-  : 'Mood appears stable, but regular check-ins are recommended.'}
-
-### Recommendations
-1. ${completionRate < 70 ? 'Review task scheduling and adjust deadlines if needed' : 'Maintain current pace and introduce additional challenges'}
-2. ${moodEntries.length < 5 ? 'Increase frequency of mood tracking for better insights' : 'Continue regular mood monitoring'}
-3. Schedule a progress review meeting to discuss goals
-
-### Monitoring Summary
-- Total monitoring entries: ${studentMonitoring.length}
-- Last activity: ${studentMonitoring.length > 0 ? new Date(studentMonitoring[studentMonitoring.length - 1].timestamp).toLocaleDateString() : 'No activity recorded'}`;
+      const analysis = `## Performance Analysis for ${selectedStudent?.name}\n\n### Overall Progress\n- **Completion Rate:** ${completionRate}%\n- **Tasks Completed:** ${completedTasks} out of ${totalTasks}\n- **Current Status:** ${selectedStudent?.status}\n\n### Key Observations\n${completionRate >= 80 ? '✅ Excellent progress!' : completionRate >= 50 ? '⚠️ Moderate progress.' : '❌ Needs attention.'}\n\n### Mood & Engagement\nBased on ${moodEntries.length} entries, current mood: "${lastMood}"\n\n### Monitoring Summary\n- Total entries: ${studentMonitoring.length}\n- Last activity: ${studentMonitoring.length > 0 ? formatDateDDMMYYYY(studentMonitoring[studentMonitoring.length - 1].timestamp.split('T')[0]) : 'None'}`;
 
       setAiAnalysis(analysis);
       setIsGenerating(false);
     }, 1500);
   };
 
-  const handleSaveReport = (status: 'draft' | 'pending-approval' | 'approved') => {
-    if (!selectedStudentId) return;
+  const handleSaveReport = async (status: 'draft' | 'pending-approval' | 'approved') => {
+    if (!selectedStudentId || !user) return;
+    try {
+      const reportData = {
+        student_id: selectedStudentId,
+        user_id: user.id,
+        completion_rate: getCompletionRate(selectedStudentId),
+        ai_analysis: aiAnalysis,
+        ppm_review: ppmReview,
+        status,
+      };
 
-    const reportData = {
-      id: studentReport?.id || crypto.randomUUID(),
-      studentId: selectedStudentId,
-      generatedAt: new Date().toISOString(),
-      completionRate: getCompletionRate(selectedStudentId),
-      aiAnalysis,
-      ppmReview,
-      status,
-    };
+      if (currentReportId) {
+        const { error } = await supabase.from('reports').update(reportData).eq('id', currentReportId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.from('reports').insert(reportData).select().single();
+        if (error) throw error;
+        setCurrentReportId((data as any).id);
+      }
 
-    if (studentReport) {
-      updateReport(studentReport.id, reportData);
-    } else {
-      addReport(reportData);
+      toast.success(status === 'approved' ? 'Report approved!' : status === 'pending-approval' ? 'Submitted for review!' : 'Saved as draft');
+      fetchReports();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save report');
     }
-
-    toast.success(status === 'approved' ? 'Report approved!' : 'Report saved');
   };
 
-  const handleDownload = () => {
+  const handleDownloadPDF = async () => {
+    if (!aiAnalysis || !selectedStudent) return;
+    
+    // Generate a styled HTML and print to PDF
     const content = `
-STUDENT PROGRESS REPORT
-=======================
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { font-family: Arial, sans-serif; padding: 40px; color: #333; }
+  h1 { color: #1a56db; border-bottom: 2px solid #1a56db; padding-bottom: 10px; }
+  h2 { color: #374151; margin-top: 24px; }
+  .meta { color: #6b7280; font-size: 14px; margin-bottom: 20px; }
+  .section { margin-bottom: 24px; padding: 16px; background: #f9fafb; border-radius: 8px; border-left: 4px solid #1a56db; }
+  .section h3 { margin-top: 0; color: #1a56db; }
+  pre { white-space: pre-wrap; font-family: Arial, sans-serif; line-height: 1.6; }
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e5e7eb; color: #9ca3af; font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+  .badge-draft { background: #f3f4f6; color: #6b7280; }
+  .badge-review { background: #fef3c7; color: #d97706; }
+  .badge-approved { background: #d1fae5; color: #059669; }
+</style>
+</head>
+<body>
+  <h1>📊 Student Progress Report</h1>
+  <div class="meta">
+    <strong>Student:</strong> ${selectedStudent.name} | 
+    <strong>Email:</strong> ${selectedStudent.email} | 
+    <strong>Generated:</strong> ${new Date().toLocaleDateString('en-GB')} |
+    <strong>Completion:</strong> ${getCompletionRate(selectedStudentId!)}%
+  </div>
+  
+  <div class="section">
+    <h3>AI Analysis</h3>
+    <pre>${aiAnalysis.replace(/[#*]/g, '').trim()}</pre>
+  </div>
+  
+  <div class="section">
+    <h3>PPM Review & Notes</h3>
+    <pre>${ppmReview || 'No additional review provided.'}</pre>
+  </div>
+  
+  <div class="footer">
+    Generated by PrepManager | ${new Date().toLocaleString('en-GB')}
+  </div>
+</body>
+</html>`;
 
-Student: ${selectedStudent?.name}
-Email: ${selectedStudent?.email}
-Generated: ${new Date().toLocaleString()}
-
-AI ANALYSIS
------------
-${aiAnalysis}
-
-PPM REVIEW
-----------
-${ppmReview || 'No additional review provided.'}
-
-Completion Rate: ${getCompletionRate(selectedStudentId!)}%
-Status: ${studentReport?.status || 'Draft'}
-    `;
-
-    const blob = new Blob([content], { type: 'text/plain' });
+    const blob = new Blob([content], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${selectedStudent?.name.replace(/\s+/g, '_')}_report.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast.success('Report downloaded');
+    const printWindow = window.open(url, '_blank');
+    if (printWindow) {
+      printWindow.onload = () => {
+        printWindow.print();
+      };
+    }
+    toast.success('PDF print dialog opened');
+  };
+
+  const statusConfig: Record<string, { label: string; icon: any; class: string }> = {
+    'draft': { label: 'Draft', icon: Tag, class: 'bg-muted text-muted-foreground' },
+    'pending-approval': { label: 'Under Review', icon: Clock, class: 'bg-warning/20 text-warning' },
+    'approved': { label: 'Approved', icon: CheckCircle, class: 'bg-success/20 text-success' },
   };
 
   return (
     <MainLayout>
       <div className="space-y-6">
-        {/* Header */}
         <div>
           <h1 className="font-display text-3xl font-bold text-foreground">Reports</h1>
-          <p className="mt-1 text-muted-foreground">
-            Generate and manage student progress reports with AI analysis.
-          </p>
+          <p className="mt-1 text-muted-foreground">Generate and manage student progress reports with AI analysis.</p>
         </div>
 
-        {/* Search */}
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search students..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-muted/50 pl-9"
-          />
+          <Input placeholder="Search students..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-muted/50 pl-9" />
         </div>
+
+        {/* Old Reports Section */}
+        {dbReports.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="font-semibold text-lg">Previous Reports</h2>
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {dbReports.map((report) => {
+                const student = students.find(s => s.id === report.student_id);
+                const cfg = statusConfig[report.status] || statusConfig['draft'];
+                return (
+                  <div key={report.id} className="rounded-xl border border-border bg-card p-4 hover:border-primary/30 transition-colors cursor-pointer"
+                    onClick={() => {
+                      setSelectedStudentId(report.student_id);
+                      setAiAnalysis(report.ai_analysis);
+                      setPpmReview(report.ppm_review);
+                      setCurrentReportId(report.id);
+                    }}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-sm">{student?.name || 'Unknown'}</span>
+                      <Badge className={cn('text-xs', cfg.class)}>
+                        <cfg.icon className="mr-1 h-3 w-3" />
+                        {cfg.label}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {formatDateDDMMYYYY(report.generated_at.split('T')[0])} • {report.completion_rate}% complete
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Students List */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredStudents.map((student) => {
-            const report = reports.find((r) => r.studentId === student.id);
+            const reports = dbReports.filter(r => r.student_id === student.id);
+            const latestReport = reports[0];
             const completionRate = getCompletionRate(student.id);
+            const cfg = latestReport ? (statusConfig[latestReport.status] || statusConfig['draft']) : null;
 
             return (
-              <div
-                key={student.id}
-                className="rounded-xl border border-border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-lg"
-              >
+              <div key={student.id} className="rounded-xl border border-border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-lg">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 font-display font-bold text-primary">
@@ -181,51 +237,38 @@ Status: ${studentReport?.status || 'Draft'}
                       <p className="text-sm text-muted-foreground">{completionRate}% complete</p>
                     </div>
                   </div>
-                  {report && (
-                    <span className={cn(
-                      'rounded-full px-2 py-0.5 text-xs font-medium',
-                      report.status === 'approved' && 'bg-success/20 text-success',
-                      report.status === 'pending-approval' && 'bg-warning/20 text-warning',
-                      report.status === 'draft' && 'bg-muted text-muted-foreground'
-                    )}>
-                      {report.status === 'approved' && <CheckCircle className="mr-1 inline h-3 w-3" />}
-                      {report.status === 'pending-approval' && <Clock className="mr-1 inline h-3 w-3" />}
-                      {report.status.replace('-', ' ')}
-                    </span>
+                  {cfg && (
+                    <Badge className={cn('text-xs', cfg.class)}>
+                      <cfg.icon className="mr-1 h-3 w-3" />
+                      {cfg.label}
+                    </Badge>
                   )}
                 </div>
-
                 <div className="mt-4 flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
+                  <Button variant="outline" size="sm" className="flex-1"
                     onClick={() => {
                       setSelectedStudentId(student.id);
-                      if (report) {
-                        setAiAnalysis(report.aiAnalysis);
-                        setPpmReview(report.ppmReview);
+                      if (latestReport) {
+                        setAiAnalysis(latestReport.ai_analysis);
+                        setPpmReview(latestReport.ppm_review);
+                        setCurrentReportId(latestReport.id);
                       } else {
                         setAiAnalysis('');
                         setPpmReview('');
+                        setCurrentReportId(null);
                       }
-                    }}
-                  >
+                    }}>
                     <Eye className="mr-1 h-4 w-4" />
-                    View Report
+                    {latestReport ? 'View Report' : 'Create Report'}
                   </Button>
                 </div>
               </div>
             );
           })}
-
           {filteredStudents.length === 0 && (
             <div className="col-span-full flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 py-16">
               <FileText className="h-12 w-12 text-muted-foreground/50" />
               <h3 className="mt-4 font-semibold text-foreground">No students found</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {searchQuery ? 'Try a different search' : 'Enroll students to generate reports'}
-              </p>
             </div>
           )}
         </div>
@@ -234,72 +277,34 @@ Status: ${studentReport?.status || 'Draft'}
         <Dialog open={!!selectedStudentId} onOpenChange={() => setSelectedStudentId(null)}>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="font-display text-xl">
-                Report: {selectedStudent?.name}
-              </DialogTitle>
+              <DialogTitle className="font-display text-xl">Report: {selectedStudent?.name}</DialogTitle>
             </DialogHeader>
-
             <div className="space-y-6">
-              {/* AI Analysis Section */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold text-foreground">AI Analysis</h3>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={generateAIAnalysis}
-                    disabled={isGenerating}
-                  >
+                  <Button variant="outline" size="sm" onClick={generateAIAnalysis} disabled={isGenerating}>
                     {isGenerating ? 'Generating...' : 'Generate Analysis'}
                   </Button>
                 </div>
-                <Textarea
-                  value={aiAnalysis}
-                  onChange={(e) => setAiAnalysis(e.target.value)}
+                <Textarea value={aiAnalysis} onChange={(e) => setAiAnalysis(e.target.value)}
                   placeholder="Click 'Generate Analysis' to create AI-powered insights..."
-                  className="min-h-[200px] bg-muted/50 font-mono text-sm"
-                />
+                  className="min-h-[200px] bg-muted/50 font-mono text-sm" />
               </div>
-
-              {/* PPM Review Section */}
               <div className="space-y-3">
                 <h3 className="font-semibold text-foreground">PPM Review & Notes</h3>
-                <Textarea
-                  value={ppmReview}
-                  onChange={(e) => setPpmReview(e.target.value)}
+                <Textarea value={ppmReview} onChange={(e) => setPpmReview(e.target.value)}
                   placeholder="Add your personal review and recommendations..."
-                  className="min-h-[120px] bg-muted/50"
-                />
+                  className="min-h-[120px] bg-muted/50" />
               </div>
-
-              {/* Actions */}
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => handleSaveReport('draft')}
-                >
-                  Save as Draft
+                <Button variant="outline" onClick={() => handleSaveReport('draft')}>Save as Draft</Button>
+                <Button variant="secondary" onClick={() => handleSaveReport('pending-approval')}>Submit for Review</Button>
+                <Button variant="default" className="bg-success hover:bg-success/90" onClick={() => handleSaveReport('approved')}>
+                  <CheckCircle className="mr-2 h-4 w-4" />Approve Report
                 </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => handleSaveReport('pending-approval')}
-                >
-                  Submit for Review
-                </Button>
-                <Button
-                  variant="success"
-                  onClick={() => handleSaveReport('approved')}
-                >
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Approve Report
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleDownload}
-                  disabled={!aiAnalysis}
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Download
+                <Button variant="outline" onClick={handleDownloadPDF} disabled={!aiAnalysis}>
+                  <Download className="mr-2 h-4 w-4" />Download PDF
                 </Button>
               </div>
             </div>
