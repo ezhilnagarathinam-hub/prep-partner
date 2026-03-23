@@ -93,11 +93,35 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
     }]);
   };
 
-  const addReferenceLink = (taskId: string, type: 'link' | 'image') => {
+  const addReferenceLink = (taskId: string, type: 'link' | 'image' | 'file') => {
     setTasks(tasks.map(t => t.id === taskId ? {
       ...t,
       referenceLinks: [...t.referenceLinks, { url: '', label: '', type }]
     } : t));
+  };
+
+  const handleImageUpload = async (taskId: string, file: File) => {
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error('File must be under 20MB');
+      return;
+    }
+    const filePath = `${crypto.randomUUID()}-${file.name}`;
+    toast.loading('Uploading image...', { id: 'img-upload' });
+    const { data, error } = await supabase.storage
+      .from('task-references')
+      .upload(filePath, file);
+    if (error) {
+      toast.error('Upload failed: ' + error.message, { id: 'img-upload' });
+      return;
+    }
+    const { data: urlData } = supabase.storage
+      .from('task-references')
+      .getPublicUrl(data.path);
+    setTasks(prev => prev.map(t => t.id === taskId ? {
+      ...t,
+      referenceLinks: [...t.referenceLinks, { url: urlData.publicUrl, label: file.name, type: 'image' as const }]
+    } : t));
+    toast.success('Image uploaded!', { id: 'img-upload' });
   };
 
   const updateReferenceLink = (taskId: string, index: number, field: keyof ReferenceLink, value: string) => {
@@ -388,8 +412,21 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                 <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => addReferenceLink(task.id, 'link')}>
                   <LinkIcon className="h-3 w-3 mr-1" /> Link
                 </Button>
+                <label className="inline-flex items-center gap-1 cursor-pointer text-xs px-2 h-6 rounded-md hover:bg-secondary text-muted-foreground hover:text-secondary-foreground transition-colors">
+                  <ImageIcon className="h-3 w-3" /> Image
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".jpg,.jpeg,.png,.gif,.webp,.svg"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) await handleImageUpload(task.id, file);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
                 <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => addReferenceLink(task.id, 'image')}>
-                  <ImageIcon className="h-3 w-3 mr-1" /> Image
+                  <LinkIcon className="h-3 w-3 mr-1" /> Image URL
                 </Button>
                 <label className="inline-flex items-center gap-1 cursor-pointer text-xs px-2 h-6 rounded-md hover:bg-secondary text-muted-foreground hover:text-secondary-foreground transition-colors">
                   <Upload className="h-3 w-3" /> File

@@ -16,6 +16,7 @@ import { StreakCalculator } from '@/components/student/StreakCalculator';
 import { MoodTracker } from '@/components/student/MoodTracker';
 import { TaskCompletionChart } from '@/components/student/TaskCompletionChart';
 import { SyllabusProgress } from '@/components/student/SyllabusProgress';
+import { ConsolidatedTaskCopy } from '@/components/dashboard/ConsolidatedTaskCopy';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
@@ -416,6 +417,11 @@ export default function StudentPortal() {
           </TabsList>
 
           <TabsContent value="tasks" className="space-y-4">
+            {/* Consolidated Task Copy */}
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-foreground">Task Timeline</h3>
+              <ConsolidatedTaskCopy studentId={student.id} studentName={student.name} />
+            </div>
             {Object.keys(tasksByDate).length > 0 ? (
               <div className="space-y-6">
                 {Object.entries(tasksByDate)

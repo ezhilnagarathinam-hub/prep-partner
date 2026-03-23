@@ -12,6 +12,8 @@ import TestPlatform from "./pages/TestPlatform";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import CalendarPage from "./pages/CalendarPage";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminExamConfig from "./pages/AdminExamConfig";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
@@ -33,6 +35,8 @@ const App = () => (
             <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
             <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+            <Route path="/admin/exam-config" element={<ProtectedRoute><AdminExamConfig /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
