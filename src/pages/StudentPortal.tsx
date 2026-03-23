@@ -417,6 +417,11 @@ export default function StudentPortal() {
           </TabsList>
 
           <TabsContent value="tasks" className="space-y-4">
+            {/* Consolidated Task Copy */}
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-foreground">Task Timeline</h3>
+              <ConsolidatedTaskCopy studentId={student.id} studentName={student.name} />
+            </div>
             {Object.keys(tasksByDate).length > 0 ? (
               <div className="space-y-6">
                 {Object.entries(tasksByDate)
