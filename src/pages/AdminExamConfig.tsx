@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { MainLayout } from '@/components/layout/MainLayout';
+import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
@@ -87,11 +87,11 @@ export default function AdminExamConfig() {
   };
 
   if (loading) {
-    return <MainLayout><div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div></MainLayout>;
+    return <AdminLayout><div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div></AdminLayout>;
   }
 
   return (
-    <MainLayout>
+    <AdminLayout>
       <div className="max-w-4xl space-y-6">
         <div className="flex items-center justify-between">
           <div>
@@ -179,6 +179,6 @@ export default function AdminExamConfig() {
           </Accordion>
         </div>
       </div>
-    </MainLayout>
+    </AdminLayout>
   );
 }

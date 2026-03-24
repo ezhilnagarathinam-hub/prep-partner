@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { MainLayout } from '@/components/layout/MainLayout';
+import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,13 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
 import { 
-  Users, UserCheck, GraduationCap, Send, MessageSquare, 
+  Users, UserCheck, Send, MessageSquare, 
   AlertTriangle, CheckCircle, Clock, Loader2, Shield
 } from 'lucide-react';
-import { formatDateDDMMYYYY } from '@/lib/dateUtils';
 
 interface PPMData {
   id: string;
@@ -35,7 +33,6 @@ interface Message {
   message_type: string;
   is_read: boolean;
   created_at: string;
-  senderName?: string;
 }
 
 export default function AdminDashboard() {
@@ -53,7 +50,6 @@ export default function AdminDashboard() {
     if (!user) return;
     setLoading(true);
     try {
-      // Get all PPMs (users with preparation_manager role)
       const { data: roles } = await supabase
         .from('user_roles')
         .select('user_id')
@@ -61,32 +57,27 @@ export default function AdminDashboard() {
 
       const ppmIds = (roles || []).map(r => r.user_id);
 
-      // Get profiles for PPMs
       const { data: profiles } = await supabase
         .from('profiles')
         .select('*')
         .in('id', ppmIds);
 
-      // Get all students
       const { data: allStudents } = await supabase
         .from('students')
         .select('id, user_id, name, status');
 
-      // Get all tasks
       const { data: allTasks } = await supabase
         .from('tasks')
         .select('id, user_id, student_id, status, schedule_date');
 
       setTotalStudents(allStudents?.length || 0);
 
-      // Build PPM data
       const ppmData: PPMData[] = (profiles || []).map(p => {
         const ppmStudents = (allStudents || []).filter(s => s.user_id === p.id);
         const ppmTasks = (allTasks || []).filter(t => t.user_id === p.id);
         const pendingTasks = ppmTasks.filter(t => t.status === 'pending' || t.status === 'in-progress').length;
         const completedTasks = ppmTasks.filter(t => t.status === 'completed').length;
         
-        // Calculate no-work days (days with scheduled tasks but no completed tasks in last 7 days)
         const last7Days = new Set<string>();
         const today = new Date();
         for (let i = 0; i < 7; i++) {
@@ -111,7 +102,6 @@ export default function AdminDashboard() {
 
       setPpms(ppmData);
 
-      // Get messages
       const { data: msgs } = await supabase
         .from('admin_messages')
         .select('*')
@@ -128,7 +118,6 @@ export default function AdminDashboard() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Realtime messages
   useEffect(() => {
     const channel = supabase
       .channel('admin-messages')
@@ -162,16 +151,16 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <MainLayout>
+      <AdminLayout>
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-      </MainLayout>
+      </AdminLayout>
     );
   }
 
   return (
-    <MainLayout>
+    <AdminLayout>
       <div className="space-y-6">
         <div className="flex items-center gap-3">
           <Shield className="h-8 w-8 text-primary" />
@@ -197,7 +186,7 @@ export default function AdminDashboard() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-success/10 p-2"><UserCheck className="h-5 w-5 text-success" /></div>
+                <div className="rounded-lg bg-green-500/10 p-2"><UserCheck className="h-5 w-5 text-green-500" /></div>
                 <div>
                   <p className="text-2xl font-bold">{ppms.length}</p>
                   <p className="text-sm text-muted-foreground">Prep Managers</p>
@@ -208,7 +197,7 @@ export default function AdminDashboard() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-warning/10 p-2"><Clock className="h-5 w-5 text-warning" /></div>
+                <div className="rounded-lg bg-yellow-500/10 p-2"><Clock className="h-5 w-5 text-yellow-500" /></div>
                 <div>
                   <p className="text-2xl font-bold">{ppms.reduce((s, p) => s + p.pendingTasks, 0)}</p>
                   <p className="text-sm text-muted-foreground">Total Pending</p>
@@ -250,11 +239,11 @@ export default function AdminDashboard() {
                   <CardContent>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div>
-                        <p className="text-lg font-bold text-warning">{ppm.pendingTasks}</p>
+                        <p className="text-lg font-bold text-yellow-500">{ppm.pendingTasks}</p>
                         <p className="text-xs text-muted-foreground">Pending</p>
                       </div>
                       <div>
-                        <p className="text-lg font-bold text-success">{ppm.completedTasks}</p>
+                        <p className="text-lg font-bold text-green-500">{ppm.completedTasks}</p>
                         <p className="text-xs text-muted-foreground">Completed</p>
                       </div>
                       <div>
@@ -274,7 +263,6 @@ export default function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="chat" className="space-y-4">
-            {/* Send Message */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -309,7 +297,6 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
 
-            {/* Message History */}
             <div className="space-y-3">
               <h3 className="font-semibold">Message History</h3>
               {messages.map((msg) => (
@@ -336,6 +323,6 @@ export default function AdminDashboard() {
           </TabsContent>
         </Tabs>
       </div>
-    </MainLayout>
+    </AdminLayout>
   );
 }

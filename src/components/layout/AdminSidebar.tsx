@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { 
-  LayoutDashboard, Settings, LogOut, Shield, MessageSquare, GraduationCap
+  LayoutDashboard, Settings, LogOut, Shield, MessageSquare, GraduationCap, Users
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/button';
 
 const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
+  { name: 'Prep Managers', href: '/admin/ppm-overview', icon: Users },
   { name: 'Exam Config', href: '/admin/exam-config', icon: GraduationCap },
-  { name: 'Messages', href: '/admin', icon: MessageSquare },
+  { name: 'Messages', href: '/admin/messages', icon: MessageSquare },
 ];
 
 export function AdminSidebar() {
@@ -25,7 +26,7 @@ export function AdminSidebar() {
           </div>
           <div>
             <h1 className="font-display text-lg font-bold text-sidebar-foreground">Admin Panel</h1>
-            <p className="text-xs text-muted-foreground">System Admin</p>
+            <p className="text-xs text-muted-foreground">System Administrator</p>
           </div>
         </div>
 
