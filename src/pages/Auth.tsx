@@ -214,6 +214,33 @@ export default function Auth() {
                   )}
                 </Button>
               </form>
+
+              {/* Demo buttons */}
+              {portalType === 'admin' && (
+                <div className="mt-4 pt-4 border-t border-border">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full gap-2"
+                    disabled={isSubmitting}
+                    onClick={async () => {
+                      setIsSubmitting(true);
+                      setLoginEmail('admin@prepmanager.com');
+                      setLoginPassword('admin123456');
+                      const { error } = await signIn('admin@prepmanager.com', 'admin123456');
+                      if (error) {
+                        toast.error('Demo admin login failed: ' + error.message);
+                      } else {
+                        toast.success('Welcome, Demo Admin!');
+                      }
+                      setIsSubmitting(false);
+                    }}
+                  >
+                    <Shield className="h-4 w-4" />
+                    Try Demo Admin
+                  </Button>
+                </div>
+              )}
             </TabsContent>
             
             {portalType === 'ppm' && (
