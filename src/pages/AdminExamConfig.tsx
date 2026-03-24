@@ -179,6 +179,6 @@ export default function AdminExamConfig() {
           </Accordion>
         </div>
       </div>
-    </MainLayout>
+    </AdminLayout>
   );
 }
