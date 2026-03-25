@@ -8,7 +8,8 @@ import {
   GraduationCap,
   LogOut,
   Bell,
-  CalendarDays
+  CalendarDays,
+  MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
