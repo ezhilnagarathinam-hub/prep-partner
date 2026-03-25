@@ -8,7 +8,8 @@ import {
   GraduationCap,
   LogOut,
   Bell,
-  CalendarDays
+  CalendarDays,
+  MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -22,6 +23,7 @@ const navigation = [
   { name: 'Calendar', href: '/calendar', icon: CalendarDays },
   { name: 'Test Platform', href: '/test-platform', icon: ClipboardList },
   { name: 'Reports', href: '/reports', icon: FileText },
+  { name: 'Messages', href: '/messages', icon: MessageSquare },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
