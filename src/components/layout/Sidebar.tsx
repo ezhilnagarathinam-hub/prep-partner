@@ -23,6 +23,7 @@ const navigation = [
   { name: 'Calendar', href: '/calendar', icon: CalendarDays },
   { name: 'Test Platform', href: '/test-platform', icon: ClipboardList },
   { name: 'Reports', href: '/reports', icon: FileText },
+  { name: 'Messages', href: '/messages', icon: MessageSquare },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
