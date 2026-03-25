@@ -298,26 +298,41 @@ export default function AdminDashboard() {
             </Card>
 
             <div className="space-y-3">
-              <h3 className="font-semibold">Message History</h3>
-              {messages.map((msg) => (
-                <Card key={msg.id} className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={msg.message_type === 'announcement' ? 'default' : 'secondary'}>
-                          {msg.message_type === 'announcement' ? '📢 Announcement' : '💬 Direct'}
-                        </Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(msg.created_at).toLocaleString()}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm">{msg.message}</p>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-              {messages.length === 0 && (
+              <h3 className="font-semibold">Conversations</h3>
+              {messages.length === 0 ? (
                 <p className="text-center py-6 text-muted-foreground">No messages yet</p>
+              ) : (
+                <div className="space-y-2">
+                  {messages.map((msg) => {
+                    const isFromAdmin = msg.sender_id === user?.id;
+                    const ppmName = ppms.find(p => p.id === (isFromAdmin ? msg.recipient_id : msg.sender_id));
+                    return (
+                      <Card key={msg.id} className="p-3">
+                        <div className="flex items-start gap-3">
+                          <div className={`flex flex-col items-center gap-1 shrink-0 w-16 text-center`}>
+                            <Badge variant={isFromAdmin ? 'default' : 'outline'} className="text-[10px]">
+                              {isFromAdmin ? 'You' : 'PM'}
+                            </Badge>
+                            {!isFromAdmin && ppmName && (
+                              <span className="text-[10px] text-muted-foreground truncate w-full">{ppmName.full_name || ppmName.email}</span>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <Badge variant={msg.message_type === 'announcement' ? 'default' : 'secondary'} className="text-[10px]">
+                                {msg.message_type === 'announcement' ? '📢 Announcement' : '💬 Direct'}
+                              </Badge>
+                              <span className="text-[10px] text-muted-foreground ml-auto">
+                                {new Date(msg.created_at).toLocaleString()}
+                              </span>
+                            </div>
+                            <p className="text-sm whitespace-pre-wrap">{msg.message}</p>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </TabsContent>
