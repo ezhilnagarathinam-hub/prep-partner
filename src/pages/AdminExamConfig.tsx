@@ -4,13 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { Plus, Trash2, BookOpen, GraduationCap, Loader2, Save } from 'lucide-react';
+import { Plus, Trash2, BookOpen, GraduationCap, Loader2, Save, Settings2, Link as LinkIcon, X, ChevronDown } from 'lucide-react';
 
-interface MicroTopic { id: string; name: string; topicId: string; }
-interface Topic { id: string; name: string; subjectId: string; microTopics: MicroTopic[]; }
+interface RefLink { url: string; label: string; type: 'link' | 'image' | 'file'; }
+interface MicroTopic { id: string; name: string; topicId: string; estimatedTime?: number; description?: string; referenceLinks?: RefLink[]; }
+interface Topic { id: string; name: string; subjectId: string; microTopics: MicroTopic[]; estimatedTime?: number; description?: string; referenceLinks?: RefLink[]; }
 interface Subject { id: string; name: string; examId: string; topics: Topic[]; }
 interface Exam { id: string; name: string; description?: string; subjects: Subject[]; }
 
@@ -26,6 +28,7 @@ export default function AdminExamConfig() {
   const [selectedExam, setSelectedExam] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
   const [selectedTopic, setSelectedTopic] = useState('');
+  const [editingLeaf, setEditingLeaf] = useState<string | null>(null);
 
   const fetchConfig = useCallback(async () => {
     setLoading(true);
@@ -80,11 +83,55 @@ export default function AdminExamConfig() {
     if (!newMicroTopicName.trim()) return;
     setExams(exams.map(e => e.id === examId ? {
       ...e, subjects: e.subjects.map(s => s.id === subjectId ? {
-        ...s, topics: s.topics.map(t => t.id === topicId ? { ...t, microTopics: [...t.microTopics, { id: crypto.randomUUID(), name: newMicroTopicName, topicId }] } : t)
+        ...s, topics: s.topics.map(t => t.id === topicId ? { ...t, microTopics: [...t.microTopics, { id: crypto.randomUUID(), name: newMicroTopicName, topicId, estimatedTime: 30, referenceLinks: [] }] } : t)
       } : s)
     } : e));
     setNewMicroTopicName('');
   };
+
+  const updateMicroTopic = (examId: string, subjectId: string, topicId: string, mtId: string, patch: Partial<MicroTopic>) => {
+    setExams(exams.map(e => e.id !== examId ? e : {
+      ...e, subjects: e.subjects.map(s => s.id !== subjectId ? s : {
+        ...s, topics: s.topics.map(t => t.id !== topicId ? t : {
+          ...t, microTopics: t.microTopics.map(mt => mt.id !== mtId ? mt : { ...mt, ...patch })
+        })
+      })
+    }));
+  };
+
+  const updateTopic = (examId: string, subjectId: string, topicId: string, patch: Partial<Topic>) => {
+    setExams(exams.map(e => e.id !== examId ? e : {
+      ...e, subjects: e.subjects.map(s => s.id !== subjectId ? s : {
+        ...s, topics: s.topics.map(t => t.id !== topicId ? t : { ...t, ...patch })
+      })
+    }));
+  };
+
+  const renderRefLinksEditor = (links: RefLink[], onChange: (links: RefLink[]) => void) => (
+    <div className="space-y-1">
+      {links.map((l, i) => (
+        <div key={i} className="flex gap-1 items-center">
+          <select
+            value={l.type}
+            onChange={(e) => { const next = [...links]; next[i] = { ...l, type: e.target.value as any }; onChange(next); }}
+            className="h-7 text-xs rounded border border-input bg-background px-1"
+          >
+            <option value="link">🔗</option>
+            <option value="image">🖼️</option>
+            <option value="file">📎</option>
+          </select>
+          <Input value={l.label} onChange={(e) => { const next = [...links]; next[i] = { ...l, label: e.target.value }; onChange(next); }} placeholder="Label" className="h-7 text-xs" />
+          <Input value={l.url} onChange={(e) => { const next = [...links]; next[i] = { ...l, url: e.target.value }; onChange(next); }} placeholder="URL" className="h-7 text-xs flex-[2]" />
+          <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => onChange(links.filter((_, idx) => idx !== i))}>
+            <X className="h-3 w-3" />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => onChange([...links, { url: '', label: '', type: 'link' }])}>
+        <LinkIcon className="h-3 w-3 mr-1" />Add reference
+      </Button>
+    </div>
+  );
 
   if (loading) {
     return <AdminLayout><div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div></AdminLayout>;
@@ -161,14 +208,47 @@ export default function AdminExamConfig() {
                           </div>
                           <div className="flex flex-wrap gap-1 ml-2">
                             {topic.microTopics.map((mt) => (
-                              <span key={mt.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
-                                {mt.name}
-                                <button onClick={() => setExams(exams.map(e => e.id === exam.id ? { ...e, subjects: e.subjects.map(s => s.id === subject.id ? { ...s, topics: s.topics.map(t => t.id === topic.id ? { ...t, microTopics: t.microTopics.filter(m => m.id !== mt.id) } : t) } : s) } : e))}>
-                                  <Trash2 className="h-3 w-3 text-destructive" />
-                                </button>
-                              </span>
+                              <Collapsible key={mt.id} className="w-full">
+                                <div className="flex items-center justify-between rounded bg-muted/40 px-2 py-1 text-xs w-full">
+                                  <span className="flex items-center gap-2">
+                                    <CollapsibleTrigger asChild>
+                                      <button type="button" className="flex items-center gap-1 hover:text-primary">
+                                        <ChevronDown className="h-3 w-3" />{mt.name}
+                                      </button>
+                                    </CollapsibleTrigger>
+                                    <span className="text-muted-foreground">⏱ {mt.estimatedTime || 30}m</span>
+                                    {(mt.referenceLinks?.length ?? 0) > 0 && <span className="text-muted-foreground">🔗 {mt.referenceLinks?.length}</span>}
+                                  </span>
+                                  <button onClick={() => setExams(exams.map(e => e.id === exam.id ? { ...e, subjects: e.subjects.map(s => s.id === subject.id ? { ...s, topics: s.topics.map(t => t.id === topic.id ? { ...t, microTopics: t.microTopics.filter(m => m.id !== mt.id) } : t) } : s) } : e))}>
+                                    <Trash2 className="h-3 w-3 text-destructive" />
+                                  </button>
+                                </div>
+                                <CollapsibleContent className="space-y-2 p-2 rounded border border-border mt-1">
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <Input value={mt.name} onChange={(e) => updateMicroTopic(exam.id, subject.id, topic.id, mt.id, { name: e.target.value })} placeholder="Name" className="h-7 text-xs" />
+                                    <Input type="number" min={5} step={5} value={mt.estimatedTime ?? 30} onChange={(e) => updateMicroTopic(exam.id, subject.id, topic.id, mt.id, { estimatedTime: Number(e.target.value) })} placeholder="Mins" className="h-7 text-xs" />
+                                  </div>
+                                  <Input value={mt.description ?? ''} onChange={(e) => updateMicroTopic(exam.id, subject.id, topic.id, mt.id, { description: e.target.value })} placeholder="Default task description" className="h-7 text-xs" />
+                                  {renderRefLinksEditor(mt.referenceLinks ?? [], (links) => updateMicroTopic(exam.id, subject.id, topic.id, mt.id, { referenceLinks: links }))}
+                                </CollapsibleContent>
+                              </Collapsible>
                             ))}
                           </div>
+                          {/* Topic-level defaults */}
+                          <Collapsible className="ml-2">
+                            <CollapsibleTrigger asChild>
+                              <button type="button" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+                                <Settings2 className="h-3 w-3" /> Topic defaults
+                              </button>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="space-y-2 p-2 rounded border border-border mt-1">
+                              <div className="grid grid-cols-2 gap-2">
+                                <Input type="number" min={5} step={5} value={topic.estimatedTime ?? 30} onChange={(e) => updateTopic(exam.id, subject.id, topic.id, { estimatedTime: Number(e.target.value) })} placeholder="Mins" className="h-7 text-xs" />
+                                <Input value={topic.description ?? ''} onChange={(e) => updateTopic(exam.id, subject.id, topic.id, { description: e.target.value })} placeholder="Default description" className="h-7 text-xs" />
+                              </div>
+                              {renderRefLinksEditor(topic.referenceLinks ?? [], (links) => updateTopic(exam.id, subject.id, topic.id, { referenceLinks: links }))}
+                            </CollapsibleContent>
+                          </Collapsible>
                         </div>
                       ))}
                     </div>
