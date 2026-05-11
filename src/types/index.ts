@@ -25,6 +25,8 @@ export interface Student {
   status: 'active' | 'completed' | 'on-hold';
   formData: Record<string, string>;
   avatar?: string;
+  dob?: string;
+  birthdayMessage?: string;
   // Enhanced fields
   category: 'full-time' | 'coaching' | 'working-professional';
   examId?: string;
@@ -106,10 +108,19 @@ export interface Report {
 }
 
 // Exam Configuration Types
+export interface SyllabusReferenceLink {
+  url: string;
+  label: string;
+  type: 'link' | 'image' | 'file';
+}
+
 export interface MicroTopic {
   id: string;
   name: string;
   topicId: string;
+  estimatedTime?: number;
+  description?: string;
+  referenceLinks?: SyllabusReferenceLink[];
 }
 
 export interface Topic {
@@ -117,6 +128,9 @@ export interface Topic {
   name: string;
   subjectId: string;
   microTopics: MicroTopic[];
+  estimatedTime?: number;
+  description?: string;
+  referenceLinks?: SyllabusReferenceLink[];
 }
 
 export interface Subject {

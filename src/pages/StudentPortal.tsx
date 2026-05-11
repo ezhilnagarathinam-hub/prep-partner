@@ -412,6 +412,7 @@ export default function StudentPortal() {
           <TabsList className="bg-muted/50">
             <TabsTrigger value="tasks">Tasks & Timeline</TabsTrigger>
             <TabsTrigger value="pending">Pending Topics ({pendingTasks.length})</TabsTrigger>
+            <TabsTrigger value="rescheduled">Rescheduled ({rescheduledTasks.length})</TabsTrigger>
             <TabsTrigger value="monitoring">Monitoring Log</TabsTrigger>
             <TabsTrigger value="details">Student Details</TabsTrigger>
           </TabsList>
@@ -422,6 +423,14 @@ export default function StudentPortal() {
               <h3 className="font-semibold text-foreground">Task Timeline</h3>
               <ConsolidatedTaskCopy studentId={student.id} studentName={student.name} />
             </div>
+            {rescheduledTasks.length > 0 && (
+              <div className="space-y-3 rounded-xl border border-warning/40 bg-warning/5 p-3">
+                <h4 className="text-sm font-semibold text-warning flex items-center gap-2">
+                  <CalendarClock className="h-4 w-4" /> Rescheduled tasks (pinned)
+                </h4>
+                {rescheduledTasks.map(renderTaskCard)}
+              </div>
+            )}
             {Object.keys(tasksByDate).length > 0 ? (
               <div className="space-y-6">
                 {Object.entries(tasksByDate)
@@ -468,6 +477,24 @@ export default function StudentPortal() {
                 <Clock className="h-10 w-10 text-muted-foreground/50" />
                 <h3 className="mt-3 font-medium text-foreground">All caught up!</h3>
                 <p className="text-sm text-muted-foreground">No pending tasks</p>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="rescheduled" className="space-y-4">
+            {rescheduledTasks.length > 0 ? (
+              <div className="space-y-3">
+                <h3 className="font-semibold text-foreground flex items-center gap-2">
+                  <CalendarClock className="h-4 w-4 text-warning" />
+                  Rescheduled Tasks ({rescheduledTasks.length})
+                </h3>
+                {rescheduledTasks.map(renderTaskCard)}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 py-12">
+                <CalendarClock className="h-10 w-10 text-muted-foreground/50" />
+                <h3 className="mt-3 font-medium text-foreground">No rescheduled tasks</h3>
+                <p className="text-sm text-muted-foreground">All tasks are on their original schedule</p>
               </div>
             )}
           </TabsContent>

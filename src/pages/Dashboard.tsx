@@ -15,6 +15,8 @@ import { differenceInDays, isToday, parseISO, startOfDay } from 'date-fns';
 import { PinnedRemindersPanel } from '@/components/dashboard/PinnedRemindersPanel';
 import { RemindersPanel } from '@/components/reminders/RemindersPanel';
 import { CalendarAlerts } from '@/components/dashboard/CalendarAlerts';
+import { BirthdayBanner } from '@/components/dashboard/BirthdayBanner';
+import { CalendarDueBanner } from '@/components/dashboard/CalendarDueBanner';
 
 export default function Dashboard() {
   useSupabaseData(); // Fetch data from Supabase on mount
@@ -116,6 +118,12 @@ export default function Dashboard() {
             variant="default"
           />
         </div>
+
+        {/* Birthday Banner */}
+        <BirthdayBanner students={students} />
+
+        {/* Blinking due-event banner */}
+        <CalendarDueBanner />
 
         {/* Calendar Alerts */}
         <CalendarAlerts />

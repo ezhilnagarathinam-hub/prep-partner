@@ -46,6 +46,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const [prioritySubjects, setPrioritySubjects] = useState<string[]>([]);
   const [optionalSubject, setOptionalSubject] = useState('');
   const [newSubject, setNewSubject] = useState('');
+  const [dob, setDob] = useState('');
+  const [birthdayMessage, setBirthdayMessage] = useState('');
 
   const selectedExam = exams.find(e => e.id === examId);
   const subjectsList = selectedExam?.subjects.map(s => s.name) || [];
@@ -163,6 +165,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           optional_subject: optionalSubject || null,
           form_data: formData,
           is_old_student: isOldStudent,
+          dob: dob || null,
+          birthday_message: birthdayMessage || null,
         } as any)
         .select()
         .single();
@@ -647,6 +651,22 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
                 <SelectItem value="advanced">Advanced</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Date of Birth (for birthday wishes)</Label>
+            <Input type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="bg-muted/50" />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Custom Birthday Message (optional)</Label>
+            <Textarea
+              value={birthdayMessage}
+              onChange={(e) => setBirthdayMessage(e.target.value)}
+              placeholder="Default: 'Wishing you a very Happy Birthday! 🎂'"
+              className="bg-muted/50"
+              rows={2}
+            />
           </div>
         </TabsContent>
 

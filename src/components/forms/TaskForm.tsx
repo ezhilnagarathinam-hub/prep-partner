@@ -44,6 +44,7 @@ interface TaskItem {
   topicId: string;
   microTopicId: string;
   referenceLinks: ReferenceLink[];
+  priority: 'low' | 'medium' | 'high';
 }
 
 export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
@@ -55,7 +56,6 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
 
   const [scheduleDate, setScheduleDate] = useState(editTask?.scheduleDate || '');
   const [deadline, setDeadline] = useState(editTask?.deadline || '');
-  const [priority, setPriority] = useState<'low' | 'medium' | 'high'>(editTask?.priority || 'medium');
   const [tasks, setTasks] = useState<TaskItem[]>(
     editTask
       ? [{
@@ -67,6 +67,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           topicId: editTask.topicId || '',
           microTopicId: editTask.microTopicId || '',
           referenceLinks: editTask.referenceLinks || [],
+          priority: editTask.priority || 'medium',
         }]
       : [{
           id: crypto.randomUUID(),
@@ -77,6 +78,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           topicId: '',
           microTopicId: '',
           referenceLinks: [],
+          priority: 'medium',
         }]
   );
 
@@ -90,6 +92,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
       topicId: '',
       microTopicId: '',
       referenceLinks: [],
+      priority: 'medium',
     }]);
   };
 
@@ -146,8 +149,29 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
     }
   };
 
-  const updateTaskItem = (id: string, field: keyof TaskItem, value: string | number) => {
+  const updateTaskItem = (id: string, field: keyof TaskItem, value: any) => {
     setTasks(tasks.map(t => t.id === id ? { ...t, [field]: value } : t));
+  };
+
+  // Auto-fill from syllabus when topic / micro-topic selected
+  const applySyllabusDefaults = (id: string, subjectId: string, topicId: string, microTopicId: string) => {
+    const subject = exam?.subjects.find(s => s.id === subjectId);
+    const topic = subject?.topics.find(t => t.id === topicId);
+    const mt = topic?.microTopics.find(m => m.id === microTopicId);
+    const source: any = mt || topic;
+    if (!source) return;
+    setTasks(prev => prev.map(t => {
+      if (t.id !== id) return t;
+      return {
+        ...t,
+        title: t.title || (mt?.name ? `${subject?.name} — ${topic?.name}: ${mt.name}` : topic ? `${subject?.name} — ${topic.name}` : t.title),
+        description: t.description || source.description || '',
+        estimatedTime: source.estimatedTime || t.estimatedTime,
+        referenceLinks: t.referenceLinks.length > 0
+          ? t.referenceLinks
+          : (source.referenceLinks || []).map((r: any) => ({ url: r.url, label: r.label, type: r.type })),
+      };
+    }));
   };
 
   const getSubjects = () => exam?.subjects || [];
@@ -195,7 +219,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
             title: task.title,
             description: task.description || null,
             deadline,
-            priority,
+            priority: task.priority,
             schedule_date: scheduleDate,
             estimated_time: task.estimatedTime,
             subject_id: task.subjectId || null,
@@ -212,7 +236,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           title: task.title,
           description: task.description,
           deadline,
-          priority,
+          priority: task.priority,
           scheduleDate,
           estimatedTime: task.estimatedTime,
           subjectId: task.subjectId || undefined,
@@ -232,7 +256,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           description: task.description || null,
           deadline,
           status: 'pending',
-          priority,
+          priority: task.priority,
           exam_id: student?.examId || null,
           subject_id: task.subjectId || null,
           topic_id: task.topicId || null,
@@ -260,7 +284,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
             description: validTasks[idx].description,
             deadline,
             status: 'pending',
-            priority,
+            priority: validTasks[idx].priority,
             createdAt: dbTask.created_at,
             examId: student?.examId,
             subjectId: validTasks[idx].subjectId || undefined,
@@ -292,30 +316,30 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
   };
 
   const generateScheduleText = () => {
-    let text = `📅 *Schedule for ${new Date(scheduleDate).toLocaleDateString()}*\n`;
-    text += `Student: ${student?.name}\n\n`;
-    
-    tasks.forEach((task, index) => {
-      if (task.title) {
-        text += `${index + 1}. ${task.title}\n`;
-        if (task.description) text += `   📝 ${task.description}\n`;
-        text += `   ⏱️ ${task.estimatedTime} mins\n`;
-        const subject = exam?.subjects.find(s => s.id === task.subjectId);
-        if (subject) text += `   📚 ${subject.name}\n`;
-        const validLinks = task.referenceLinks.filter(l => l.url.trim());
-        if (validLinks.length > 0) {
-          text += `   🔗 References:\n`;
-          validLinks.forEach(link => {
-            text += `      ${link.type === 'image' ? '🖼️' : '🔗'} ${link.label || link.url}: ${link.url}\n`;
-          });
-        }
-        text += '\n';
-      }
+    let text = `${student?.name || 'Student'} — ${scheduleDate ? new Date(scheduleDate).toLocaleDateString() : ''}\n\n`;
+    const valid = tasks.filter(t => t.title.trim());
+    valid.forEach((task, index) => {
+      const subject = exam?.subjects.find(s => s.id === task.subjectId);
+      text += `Task ${index + 1}: ${task.title}`;
+      if (subject) text += ` (${subject.name})`;
+      text += ` — ${task.estimatedTime} mins — Priority: ${task.priority.toUpperCase()}`;
+      if (task.description) text += `\n   ${task.description}`;
+      text += '\n';
     });
-
-    text += `\n⏰ Deadline: ${new Date(deadline).toLocaleDateString()}`;
-    text += `\n🎯 Priority: ${priority.toUpperCase()}`;
-    
+    const tasksWithRefs = valid.filter(t => t.referenceLinks.some(l => l.url.trim()));
+    if (tasksWithRefs.length > 0) {
+      text += `\nReferences:\n`;
+      valid.forEach((task, index) => {
+        const links = task.referenceLinks.filter(l => l.url.trim());
+        if (links.length === 0) return;
+        text += `Task ${index + 1}:\n`;
+        links.forEach(link => {
+          const icon = link.type === 'image' ? '🖼️' : link.type === 'file' ? '📎' : '🔗';
+          text += `  ${icon} ${link.label || link.url}: ${link.url}\n`;
+        });
+      });
+    }
+    if (deadline) text += `\n⏰ Deadline: ${new Date(deadline).toLocaleDateString()}`;
     return text;
   };
 
@@ -345,23 +369,6 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
             className="bg-muted/50"
           />
         </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="priority">Priority</Label>
-        <Select
-          value={priority}
-          onValueChange={(value: 'low' | 'medium' | 'high') => setPriority(value)}
-        >
-          <SelectTrigger className="bg-muted/50">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="low">Low</SelectItem>
-            <SelectItem value="medium">Medium</SelectItem>
-            <SelectItem value="high">High</SelectItem>
-          </SelectContent>
-        </Select>
       </div>
 
       <div className="space-y-3">
@@ -396,6 +403,20 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
               onChange={(e) => updateTaskItem(task.id, 'title', e.target.value)}
               className="bg-background"
             />
+
+            <div className="space-y-1">
+              <Label className="text-xs">Priority</Label>
+              <Select value={task.priority} onValueChange={(v: 'low' | 'medium' | 'high') => updateTaskItem(task.id, 'priority', v)}>
+                <SelectTrigger className="bg-background h-8">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
             <Textarea
               placeholder="Description (optional)"
@@ -537,6 +558,8 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                     onValueChange={(v) => {
                       updateTaskItem(task.id, 'topicId', v);
                       updateTaskItem(task.id, 'microTopicId', '');
+                      // auto-fill from topic defaults
+                      setTimeout(() => applySyllabusDefaults(task.id, task.subjectId, v, ''), 0);
                     }}
                   >
                     <SelectTrigger className="bg-background">
@@ -555,7 +578,10 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                     <Label className="text-xs">Micro Topic</Label>
                     <Select
                       value={task.microTopicId}
-                      onValueChange={(v) => updateTaskItem(task.id, 'microTopicId', v)}
+                      onValueChange={(v) => {
+                        updateTaskItem(task.id, 'microTopicId', v);
+                        setTimeout(() => applySyllabusDefaults(task.id, task.subjectId, task.topicId, v), 0);
+                      }}
                     >
                       <SelectTrigger className="bg-background">
                         <SelectValue placeholder="Select" />
