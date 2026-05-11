@@ -50,6 +50,8 @@ interface SupabaseStudent {
   optional_subject: string | null;
   form_data: any;
   user_id: string;
+  dob: string | null;
+  birthday_message: string | null;
 }
 
 interface SupabaseMonitoringEntry {
@@ -97,6 +99,8 @@ export function useSupabaseData() {
           enrollmentDate: s.enrollment_date,
           status: s.status as any,
           formData: s.form_data || {},
+          dob: s.dob || undefined,
+          birthdayMessage: s.birthday_message || undefined,
           category: (s.category || 'full-time') as 'full-time' | 'coaching' | 'working-professional',
           examId: s.exam_id || undefined,
           potentialLevel: (s.potential_level || 'beginner') as 'beginner' | 'intermediate' | 'advanced',
