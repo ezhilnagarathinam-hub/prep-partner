@@ -46,6 +46,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const [prioritySubjects, setPrioritySubjects] = useState<string[]>([]);
   const [optionalSubject, setOptionalSubject] = useState('');
   const [newSubject, setNewSubject] = useState('');
+  const [dob, setDob] = useState('');
+  const [birthdayMessage, setBirthdayMessage] = useState('');
 
   const selectedExam = exams.find(e => e.id === examId);
   const subjectsList = selectedExam?.subjects.map(s => s.name) || [];
@@ -163,6 +165,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           optional_subject: optionalSubject || null,
           form_data: formData,
           is_old_student: isOldStudent,
+          dob: dob || null,
+          birthday_message: birthdayMessage || null,
         } as any)
         .select()
         .single();
