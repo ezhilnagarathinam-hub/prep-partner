@@ -14,6 +14,7 @@ import { Loader2, CalendarIcon, CheckCircle2 } from 'lucide-react';
 import { format, parse } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { toISODateString, formatDateDDMMYYYY } from '@/lib/dateUtils';
+import { Input } from '@/components/ui/input';
 
 interface MonitoringEntryFormProps {
   studentId: string;
@@ -47,6 +48,10 @@ export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: Monitor
   const [selectedDate, setSelectedDate] = useState<Date>(
     editEntry?.entryDate ? parse(editEntry.entryDate, 'yyyy-MM-dd', new Date()) : new Date()
   );
+  const [entryTime, setEntryTime] = useState<string>(() => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  });
 
   // Overall entry form
   const [overallData, setOverallData] = useState({
@@ -103,6 +108,7 @@ export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: Monitor
           student_id: studentId, user_id: user.id, task_id: null,
           entry_date: entryDate, status: overallData.status,
           notes: overallData.notes, mood: overallData.mood || null,
+          entry_time: entryTime || null,
         } as any);
         if (error) throw error;
         toast.success('Overall monitoring entry added!');
@@ -135,6 +141,7 @@ export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: Monitor
           student_id: studentId, user_id: user.id, task_id: taskId,
           entry_date: entryDate, status: v.status,
           notes: v.notes, mood: v.mood || null,
+          entry_time: entryTime || null,
         } as any));
 
       if (entries.length === 0) {
@@ -249,6 +256,12 @@ export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: Monitor
           </PopoverContent>
         </Popover>
         <p className="text-xs text-muted-foreground">Change the date if entering data for a previous day</p>
+      </div>
+
+      <div className="space-y-2">
+        <Label>Entry Time</Label>
+        <Input type="time" value={entryTime} onChange={(e) => setEntryTime(e.target.value)} className="bg-muted/50" />
+        <p className="text-xs text-muted-foreground">Capture multiple in-between reports for the same student per day</p>
       </div>
 
       {dayTasks.length > 0 && !editEntry && (
