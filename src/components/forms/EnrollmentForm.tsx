@@ -652,6 +652,22 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
               </SelectContent>
             </Select>
           </div>
+
+          <div className="space-y-2">
+            <Label>Date of Birth (for birthday wishes)</Label>
+            <Input type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="bg-muted/50" />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Custom Birthday Message (optional)</Label>
+            <Textarea
+              value={birthdayMessage}
+              onChange={(e) => setBirthdayMessage(e.target.value)}
+              placeholder="Default: 'Wishing you a very Happy Birthday! 🎂'"
+              className="bg-muted/50"
+              rows={2}
+            />
+          </div>
         </TabsContent>
 
         <TabsContent value="schedule" className="space-y-4 mt-4">
