@@ -54,6 +54,8 @@ export type Database = {
           event_type: string
           id: string
           is_all_day: boolean | null
+          is_completed: boolean | null
+          is_dismissed: boolean | null
           priority: string | null
           student_id: string | null
           title: string
@@ -69,6 +71,8 @@ export type Database = {
           event_type?: string
           id?: string
           is_all_day?: boolean | null
+          is_completed?: boolean | null
+          is_dismissed?: boolean | null
           priority?: string | null
           student_id?: string | null
           title: string
@@ -84,6 +88,8 @@ export type Database = {
           event_type?: string
           id?: string
           is_all_day?: boolean | null
+          is_completed?: boolean | null
+          is_dismissed?: boolean | null
           priority?: string | null
           student_id?: string | null
           title?: string
@@ -149,6 +155,7 @@ export type Database = {
         Row: {
           created_at: string
           entry_date: string
+          entry_time: string | null
           hours_worked: number | null
           id: string
           mood: string | null
@@ -164,6 +171,7 @@ export type Database = {
         Insert: {
           created_at?: string
           entry_date?: string
+          entry_time?: string | null
           hours_worked?: number | null
           id?: string
           mood?: string | null
@@ -179,6 +187,7 @@ export type Database = {
         Update: {
           created_at?: string
           entry_date?: string
+          entry_time?: string | null
           hours_worked?: number | null
           id?: string
           mood?: string | null
@@ -584,9 +593,11 @@ export type Database = {
       }
       students: {
         Row: {
+          birthday_message: string | null
           category: string | null
           created_at: string
           default_available_hours: number | null
+          dob: string | null
           email: string | null
           enrollment_date: string
           exam_id: string | null
@@ -610,9 +621,11 @@ export type Database = {
           work_start_time: string | null
         }
         Insert: {
+          birthday_message?: string | null
           category?: string | null
           created_at?: string
           default_available_hours?: number | null
+          dob?: string | null
           email?: string | null
           enrollment_date?: string
           exam_id?: string | null
@@ -636,9 +649,11 @@ export type Database = {
           work_start_time?: string | null
         }
         Update: {
+          birthday_message?: string | null
           category?: string | null
           created_at?: string
           default_available_hours?: number | null
+          dob?: string | null
           email?: string | null
           enrollment_date?: string
           exam_id?: string | null
