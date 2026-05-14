@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, Trash2, BookOpen, GraduationCap, Loader2, Save, Settings2, Link as LinkIcon, X, ChevronDown } from 'lucide-react';
+import { SyllabusPDFParser } from '@/components/admin/SyllabusPDFParser';
 
 interface RefLink { url: string; label: string; type: 'link' | 'image' | 'file'; }
 interface MicroTopic { id: string; name: string; topicId: string; estimatedTime?: number; description?: string; referenceLinks?: RefLink[]; }
@@ -149,6 +150,26 @@ export default function AdminExamConfig() {
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             Save Configuration
           </Button>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-4 flex items-center justify-between">
+          <div>
+            <h3 className="font-semibold text-foreground">Import from PDF</h3>
+            <p className="text-xs text-muted-foreground">Upload a syllabus PDF — AI splits it into Subjects → Topics → Microtopics, fully editable.</p>
+          </div>
+          <SyllabusPDFParser onImport={(exam, mode) => {
+            if (mode === 'replace') {
+              setExams([...exams, exam]);
+              toast.success('Imported as new exam — remember to Save.');
+            } else {
+              // Merge by name into first existing exam, or add new
+              if (exams.length === 0) { setExams([exam]); toast.success('Imported (no existing exams) — remember to Save.'); return; }
+              const target = exams[0];
+              const merged = { ...target, subjects: [...target.subjects, ...exam.subjects.map((s: any) => ({ ...s, examId: target.id }))] };
+              setExams([merged, ...exams.slice(1)]);
+              toast.success(`Merged into "${target.name}" — remember to Save.`);
+            }
+          }} />
         </div>
 
         <div className="rounded-xl border border-border bg-card p-6">
