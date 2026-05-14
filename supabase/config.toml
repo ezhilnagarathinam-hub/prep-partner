@@ -8,3 +8,9 @@ verify_jwt = false
 
 [functions.suggest-topic]
 verify_jwt = false
+
+[functions.parse-syllabus-pdf]
+verify_jwt = false
+
+[functions.auto-schedule-student]
+verify_jwt = false

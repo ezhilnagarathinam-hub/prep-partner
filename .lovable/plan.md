@@ -1,86 +1,68 @@
-## Plan: 8 Feature Enhancements
+# AI Syllabus Parser + AI Auto-Scheduler
 
-### 1. Monitoring Entries — Date/Time + Consolidated Day View
-- Add `entry_time` (time) input to `MonitoringEntryForm`; keep `entry_date`. Allow multiple entries/day per student.
-- On Dashboard, group monitoring entries by `student_id + entry_date` and render a single **consolidated card** per student/day (collapsed by default) showing: count of entries, combined hours, mood trend, merged notes.
-- Collapsible accordion per student in monitoring log so the list stays compact.
+Two new AI-powered capabilities, reusing existing patterns (Lovable AI Gateway, exam_config table, tasks table).
 
-### 2. Birthday Greeting
-- Add `dob` (date) and `birthday_message` (text, optional admin custom) to `students` table.
-- Capture DOB in `EnrollmentForm`.
-- On Dashboard: if today == student's DOB → show **"🎂 Happy Birthday, {name}!"** banner at top of their card.
-- Inject birthday line into `ConsolidatedTaskCopy` output **only on the student's birthday** (use custom message if set, else default "Wishing you a very Happy Birthday! 🎂").
+## 1. Syllabus PDF → AI Parsed Tree (Admin Exam Config + PM)
 
-### 3. Rescheduled Tasks — Pinned Top + Separate Tab
-- In student portal task list: tasks where `original_schedule_date` is set and != `schedule_date` → render in a pinned "Rescheduled" section at top.
-- Add a dedicated **"Rescheduled"** tab alongside existing tabs.
+**New edge function: `parse-syllabus-pdf`**
+- Accepts uploaded PDF (storage path or base64).
+- Uses `google/gemini-2.5-pro` (large context + PDF understanding) via Lovable AI Gateway.
+- Prompt instructs the model to classify by paper/tier (e.g., Prelims/Mains, Paper I/II) and produce a strict JSON tree:
+  ```
+  exam → papers/tiers → subjects → topics → microtopics (with estimated_time)
+  ```
+- Returns parsed tree; nothing is auto-saved.
 
-### 4. Per-Task Priority (already in schema)
-- Remove any "overall priority" UI; ensure `TaskForm` and bulk-create flows ask priority for **each** task individually.
+**UI changes in `AdminExamConfig.tsx` (and mirrored access in PM exam config view):**
+- Add "Upload Syllabus PDF" button → dialog with file input + "Parse with AI" action.
+- Loading state while edge function runs.
+- After parse: show preview of generated tree side-by-side with current config.
+- "Merge into Exam" / "Replace Exam" buttons.
+- After import, the existing tree editor lets admin/PM rename, add, delete, set estimated time and reference links — full manual adjustment.
 
-### 5. Late Copy of Past Schedules
-- In student portal, allow `ConsolidatedTaskCopy` date picker to select **any past date** (already supports this) — add explicit "Copy past schedule" affordance + a small "Not copied yet" flag stored in localStorage per (student, date) so PM can see what was missed. Surface uncopied past dates as a quick list.
+## 2. AI Auto-Schedule for Student (Student Portal)
 
-### 6. Calendar Events → Dashboard Blinking Banner
-- New Dashboard component `CalendarDueBanner`: shows events whose `event_date <= today` and not marked done.
-- Blink animation (CSS `animate-pulse` + custom keyframe) on due date.
-- "Mark Completed" / "Dismiss" buttons → store dismissed/completed in `calendar_events` (add `is_completed` column).
-- If >3 active alerts, auto-collapse into a single "{n} alerts" toggle.
+**New edge function: `auto-schedule-student`**
+- Input: `studentId`, optional `daysAhead` (default 7), optional `startDate`.
+- Server fetches:
+  - Student profile (category, potential_level, available hours, wake/sleep/work times, weak/priority/favorite subjects, exam_id).
+  - Exam config (subjects → topics → microtopics with estimated time).
+  - `student_syllabus_progress` (skip already-completed microtopics).
+  - Existing tasks in window (avoid double-booking).
+- Calls `google/gemini-2.5-pro` with structured output (Zod schema) returning an array of tasks per date:
+  ```
+  [{ schedule_date, tasks: [{ title, description, subject_id, topic_id, micro_topic_id, estimated_time, priority }] }]
+  ```
+- Heuristics in prompt:
+  - Beginner → 2–3 tasks/day, prefer favorite subjects first.
+  - Intermediate → 3–5, balance weak + priority subjects.
+  - Advanced → 4–6, heavier weak-subject load + revision blocks.
+  - Total per day ≤ student's `default_available_hours * 60` minutes.
+  - Working professionals → shorter morning/evening blocks.
+- Server inserts generated tasks into `tasks` table for the PM (auth.uid()).
 
-### 7. Old-Student Topic Selection + Task-from-List
-- In `EnrollmentForm` for old students: after basic details, render exam syllabus tree (Subject → Topic → Microtopic) from `exam_config`; let PM tick already-completed topics → write to `student_syllabus_progress`.
-- In `TaskForm`: add toggle **"Manual / From Syllabus"**. "From Syllabus" mode lets PM pick subject/topic/microtopic from `exam_config`; auto-fills title, description, estimated time, reference links.
-- Update `ConsolidatedTaskCopy` format to: `{Student Name}` header → `Task 1: …details…`, `Task 2: …` → then a `References` section listing `Task 1: link/image/file`, `Task 2: …`.
+**UI changes in `StudentPortal.tsx`:**
+- New "Automate Schedule" button (PM only) near top of student detail.
+- Dialog: pick days ahead (3/7/14) + start date.
+- Shows preview of generated schedule before confirming insert.
+- On confirm → tasks appear immediately in existing schedule UI.
 
-### 8. Exam Configuration UI Overhaul
-- Redesign `AdminExamConfig.tsx`: tree-style editor (Exam → Subject → Topic → Microtopic) with inline add/edit/delete.
-- Each microtopic captures: name, **estimated time (mins)**, **reference links** (url, image, file).
-- Persist into existing `exam_config.exam_data` JSONB with extended schema.
-- Data feeds directly into TaskForm "From Syllabus" mode (item 7).
+## Technical notes
 
----
+- Both edge functions use `corsHeaders`, `verify_jwt = false` pattern matching existing functions, and read `LOVABLE_API_KEY`.
+- PDF upload reuses existing `pdf-uploads` bucket.
+- All AI output validated via `Output.object` (Zod) before persisting.
+- No DB schema changes required — `exam_config.exam_data` (jsonb) and `tasks` already support the shape.
 
-### Technical Section
+## Files
 
-**Migrations**
-- `ALTER TABLE monitoring_entries ADD COLUMN entry_time time;`
-- `ALTER TABLE students ADD COLUMN dob date, ADD COLUMN birthday_message text;`
-- `ALTER TABLE calendar_events ADD COLUMN is_completed boolean DEFAULT false, ADD COLUMN is_dismissed boolean DEFAULT false;`
+**Created:**
+- `supabase/functions/parse-syllabus-pdf/index.ts`
+- `supabase/functions/auto-schedule-student/index.ts`
+- `src/components/admin/SyllabusPDFParser.tsx`
+- `src/components/student/AutoScheduleDialog.tsx`
 
-**New components**
-- `src/components/dashboard/BirthdayBanner.tsx`
-- `src/components/dashboard/CalendarDueBanner.tsx`
-- `src/components/dashboard/ConsolidatedMonitoringLog.tsx`
-- `src/components/forms/SyllabusTreePicker.tsx` (reused by EnrollmentForm + TaskForm)
-- `src/components/admin/ExamConfigTreeEditor.tsx`
-
-**Edited files**
-- `src/components/forms/MonitoringEntryForm.tsx`, `src/pages/Dashboard.tsx`,
-  `src/components/forms/EnrollmentForm.tsx`, `src/components/forms/TaskForm.tsx`,
-  `src/components/dashboard/ConsolidatedTaskCopy.tsx`, `src/pages/AdminExamConfig.tsx`,
-  `src/pages/StudentPortal.tsx` (rescheduled tab), `src/types/index.ts`.
-
-**Format for copy (item 7)**
-```
-{Student Name} — {dd/mm/yyyy}
-Task 1: {title} — {description} ({mins})
-Task 2: ...
-References:
-Task 1: 🔗 {url} / 🖼️ {image} / 📎 {file}
-Task 2: ...
-```
-
----
-
-### Order of execution
-1. Migrations (all 3 in one call)
-2. Item 8 (exam config) — foundation for items 7
-3. Item 7 (syllabus picker in enrollment + task form + new copy format)
-4. Item 1 (monitoring date/time + consolidated)
-5. Item 2 (birthday)
-6. Item 3 (rescheduled tab)
-7. Item 4 (per-task priority cleanup)
-8. Item 5 (late copy)
-9. Item 6 (calendar dashboard banner)
-
-This is a large change set (~10 files + 5 new). Confirm to proceed.
+**Edited:**
+- `src/pages/AdminExamConfig.tsx` — add parser entry point + merge UI
+- `src/pages/StudentPortal.tsx` — add Automate Schedule button
+- `supabase/config.toml` — register new functions with `verify_jwt = false`

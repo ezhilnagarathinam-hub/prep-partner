@@ -17,6 +17,7 @@ import { MoodTracker } from '@/components/student/MoodTracker';
 import { TaskCompletionChart } from '@/components/student/TaskCompletionChart';
 import { SyllabusProgress } from '@/components/student/SyllabusProgress';
 import { ConsolidatedTaskCopy } from '@/components/dashboard/ConsolidatedTaskCopy';
+import { AutoScheduleDialog } from '@/components/student/AutoScheduleDialog';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
@@ -362,6 +363,7 @@ export default function StudentPortal() {
             </div>
           </div>
           <div className="flex gap-2">
+            <AutoScheduleDialog studentId={student.id} studentName={student.name} onCreated={fetchData} />
             <Dialog open={isMonitoringDialogOpen} onOpenChange={(open) => { setIsMonitoringDialogOpen(open); if (!open) setEditingMonitoringEntry(null); }}>
               <DialogTrigger asChild>
                 <Button variant="outline">
