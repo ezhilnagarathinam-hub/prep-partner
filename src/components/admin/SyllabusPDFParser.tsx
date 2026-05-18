@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Loader2, Sparkles, Upload } from "lucide-react";
+import { Loader2, Sparkles, Upload, ClipboardPaste } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -13,22 +15,27 @@ interface Props {
 export function SyllabusPDFParser({ onImport }: Props) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [pastedText, setPastedText] = useState("");
+  const [mode, setMode] = useState<"pdf" | "text">("pdf");
   const [examName, setExamName] = useState("");
   const [loading, setLoading] = useState(false);
   const [parsed, setParsed] = useState<any | null>(null);
 
   const handleParse = async () => {
-    if (!file) { toast.error("Choose a PDF first"); return; }
+    if (mode === "pdf" && !file) { toast.error("Choose a PDF first"); return; }
+    if (mode === "text" && !pastedText.trim()) { toast.error("Paste syllabus text first"); return; }
     setLoading(true);
     try {
-      // Upload to storage
-      const path = `syllabus/${Date.now()}-${file.name}`;
-      const { error: upErr } = await supabase.storage.from("pdf_uploads").upload(path, file);
-      if (upErr) throw upErr;
-
-      const { data, error } = await supabase.functions.invoke("parse-syllabus-pdf", {
-        body: { filePath: path, examName },
-      });
+      let body: any = { examName };
+      if (mode === "pdf" && file) {
+        const path = `syllabus/${Date.now()}-${file.name}`;
+        const { error: upErr } = await supabase.storage.from("pdf_uploads").upload(path, file);
+        if (upErr) throw upErr;
+        body.filePath = path;
+      } else {
+        body.rawText = pastedText;
+      }
+      const { data, error } = await supabase.functions.invoke("parse-syllabus-pdf", { body });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "Parse failed");
       setParsed(data.exam);
@@ -40,12 +47,12 @@ export function SyllabusPDFParser({ onImport }: Props) {
     }
   };
 
-  const reset = () => { setFile(null); setExamName(""); setParsed(null); };
+  const reset = () => { setFile(null); setPastedText(""); setExamName(""); setParsed(null); };
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
-        <Button variant="outline"><Sparkles className="mr-2 h-4 w-4" />Parse Syllabus PDF (AI)</Button>
+        <Button variant="outline"><Sparkles className="mr-2 h-4 w-4" />Parse Syllabus (AI)</Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
@@ -54,9 +61,26 @@ export function SyllabusPDFParser({ onImport }: Props) {
         {!parsed ? (
           <div className="space-y-3">
             <Input placeholder="Exam name (optional, e.g. UPSC CSE)" value={examName} onChange={(e) => setExamName(e.target.value)} />
-            <Input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            <p className="text-xs text-muted-foreground">AI splits the PDF into Subjects → Topics → Microtopics by paper/tier. You can edit anything afterwards.</p>
-            <Button onClick={handleParse} disabled={loading || !file} className="w-full">
+            <Tabs value={mode} onValueChange={(v) => setMode(v as any)}>
+              <TabsList className="grid grid-cols-2 w-full">
+                <TabsTrigger value="pdf"><Upload className="mr-2 h-4 w-4" />Upload PDF</TabsTrigger>
+                <TabsTrigger value="text"><ClipboardPaste className="mr-2 h-4 w-4" />Paste Text</TabsTrigger>
+              </TabsList>
+              <TabsContent value="pdf" className="space-y-2 pt-3">
+                <Input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                <p className="text-xs text-muted-foreground">Upload a syllabus PDF (≤15MB).</p>
+              </TabsContent>
+              <TabsContent value="text" className="space-y-2 pt-3">
+                <Textarea
+                  placeholder="Paste the full syllabus text here..."
+                  value={pastedText}
+                  onChange={(e) => setPastedText(e.target.value)}
+                  className="min-h-[220px] font-mono text-xs"
+                />
+                <p className="text-xs text-muted-foreground">Paste from any source — AI splits it into Subjects → Topics → Microtopics.</p>
+              </TabsContent>
+            </Tabs>
+            <Button onClick={handleParse} disabled={loading} className="w-full">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
               Parse with AI
             </Button>
