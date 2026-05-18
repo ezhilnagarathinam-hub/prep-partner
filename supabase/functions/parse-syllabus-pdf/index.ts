@@ -10,14 +10,17 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { filePath, pdfBase64, examName } = await req.json();
+    const { filePath, pdfBase64, rawText, examName } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY missing");
 
     let pdfData = "";
-    if (filePath && SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
+    const usingText = typeof rawText === "string" && rawText.trim().length > 0;
+    if (usingText) {
+      // skip pdf handling; raw text path
+    } else if (filePath && SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
       const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
       const { data, error } = await sb.storage.from("pdf_uploads").download(filePath);
       if (error) throw new Error(`Download failed: ${error.message}`);
@@ -28,12 +31,12 @@ serve(async (req) => {
     } else if (pdfBase64) {
       pdfData = pdfBase64;
     } else {
-      return new Response(JSON.stringify({ success: false, error: "No PDF provided" }),
+      return new Response(JSON.stringify({ success: false, error: "No PDF or text provided" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const sizeMB = (pdfData.length * 0.75) / (1024 * 1024);
-    if (sizeMB > 15) {
+    if (!usingText && sizeMB > 15) {
       return new Response(JSON.stringify({ success: false, error: "PDF too large (>15MB)" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -49,7 +52,7 @@ RULES:
 6. Preserve original language wording.
 7. Output STRICT JSON only - no markdown, no commentary.`;
 
-    const userPrompt = `Parse the attached syllabus PDF${examName ? ` for the exam "${examName}"` : ""} into the following JSON shape:
+    const userPrompt = `Parse the ${usingText ? "syllabus text below" : "attached syllabus PDF"}${examName ? ` for the exam "${examName}"` : ""} into the following JSON shape:
 
 {
   "exam_name": "<inferred or provided exam name>",
@@ -69,7 +72,7 @@ RULES:
   ]
 }
 
-Return ONLY this JSON object.`;
+Return ONLY this JSON object.${usingText ? `\n\nSYLLABUS TEXT:\n${rawText}` : ""}`;
 
     const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -78,10 +81,12 @@ Return ONLY this JSON object.`;
         model: "google/gemini-2.5-pro",
         messages: [
           { role: "system", content: systemPrompt },
-          { role: "user", content: [
-            { type: "text", text: userPrompt },
-            { type: "image_url", image_url: { url: `data:application/pdf;base64,${pdfData}` } },
-          ] },
+          { role: "user", content: usingText
+            ? userPrompt
+            : [
+                { type: "text", text: userPrompt },
+                { type: "image_url", image_url: { url: `data:application/pdf;base64,${pdfData}` } },
+              ] },
         ],
         response_format: { type: "json_object" },
       }),
