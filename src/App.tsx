@@ -17,6 +17,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminExamConfig from "./pages/AdminExamConfig";
 import Auth from "./pages/Auth";
 import Messages from "./pages/Messages";
+import PMExamConfig from "./pages/PMExamConfig";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -39,6 +40,7 @@ const App = () => (
             <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
             <Route path="/messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/settings/exam-config" element={<ProtectedRoute><PMExamConfig /></ProtectedRoute>} />
             {/* Admin routes - separate portal */}
             <Route path="/admin" element={<AdminProtectedRoute><AdminDashboard /></AdminProtectedRoute>} />
             <Route path="/admin/exam-config" element={<AdminProtectedRoute><AdminExamConfig /></AdminProtectedRoute>} />
