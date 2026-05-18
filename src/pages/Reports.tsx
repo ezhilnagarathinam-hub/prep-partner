@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
-import { FileText, Download, Eye, CheckCircle, Clock, Search, Loader2, Tag } from 'lucide-react';
+import { FileText, Download, Eye, CheckCircle, Clock, Search, Loader2, Tag, History } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useAppStore } from '@/stores/appStore';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -184,36 +185,54 @@ export default function Reports() {
           <Input placeholder="Search students..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-muted/50 pl-9" />
         </div>
 
-        {/* Old Reports Section */}
+        {/* Per-student report history (permanent, expand/contract) */}
         {dbReports.length > 0 && (
           <div className="space-y-3">
-            <h2 className="font-semibold text-lg">Previous Reports</h2>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {dbReports.map((report) => {
-                const student = students.find(s => s.id === report.student_id);
-                const cfg = statusConfig[report.status] || statusConfig['draft'];
+            <h2 className="font-semibold text-lg flex items-center gap-2"><History className="h-5 w-5" />Report History</h2>
+            <p className="text-xs text-muted-foreground">Past reports are permanent and cannot be deleted. Expand a student to see every historical entry by date.</p>
+            <Accordion type="multiple" className="space-y-2">
+              {Array.from(new Set(dbReports.map(r => r.student_id))).map(sid => {
+                const student = students.find(s => s.id === sid);
+                const reports = dbReports.filter(r => r.student_id === sid)
+                  .sort((a, b) => new Date(b.generated_at).getTime() - new Date(a.generated_at).getTime());
                 return (
-                  <div key={report.id} className="rounded-xl border border-border bg-card p-4 hover:border-primary/30 transition-colors cursor-pointer"
-                    onClick={() => {
-                      setSelectedStudentId(report.student_id);
-                      setAiAnalysis(report.ai_analysis);
-                      setPpmReview(report.ppm_review);
-                      setCurrentReportId(report.id);
-                    }}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-sm">{student?.name || 'Unknown'}</span>
-                      <Badge className={cn('text-xs', cfg.class)}>
-                        <cfg.icon className="mr-1 h-3 w-3" />
-                        {cfg.label}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {formatDateDDMMYYYY(report.generated_at.split('T')[0])} • {report.completion_rate}% complete
-                    </p>
-                  </div>
+                  <AccordionItem key={sid} value={sid} className="border border-border rounded-lg px-4 bg-card">
+                    <AccordionTrigger className="hover:no-underline">
+                      <div className="flex items-center justify-between w-full pr-4">
+                        <span className="font-medium">{student?.name || 'Unknown Student'}</span>
+                        <span className="text-xs text-muted-foreground">{reports.length} report{reports.length !== 1 ? 's' : ''}</span>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      <div className="space-y-2 pb-2">
+                        {reports.map(report => {
+                          const cfg = statusConfig[report.status] || statusConfig['draft'];
+                          return (
+                            <div key={report.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                              <div className="flex items-center gap-3">
+                                <Badge className={cn('text-xs', cfg.class)}>
+                                  <cfg.icon className="mr-1 h-3 w-3" />{cfg.label}
+                                </Badge>
+                                <span className="text-sm font-medium">{formatDateDDMMYYYY(report.generated_at.split('T')[0])}</span>
+                                <span className="text-xs text-muted-foreground">{report.completion_rate}% complete</span>
+                              </div>
+                              <Button size="sm" variant="outline" onClick={() => {
+                                setSelectedStudentId(report.student_id);
+                                setAiAnalysis(report.ai_analysis);
+                                setPpmReview(report.ppm_review);
+                                setCurrentReportId(report.id);
+                              }}>
+                                <Eye className="h-3 w-3 mr-1" />View
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
                 );
               })}
-            </div>
+            </Accordion>
           </div>
         )}
 

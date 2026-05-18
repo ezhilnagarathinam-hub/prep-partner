@@ -5,11 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, Trash2, BookOpen, GraduationCap, Loader2, Save, Settings2, Link as LinkIcon, X, ChevronDown } from 'lucide-react';
 import { SyllabusPDFParser } from '@/components/admin/SyllabusPDFParser';
+import { ExamConfigApprovals } from '@/components/admin/ExamConfigApprovals';
 
 interface RefLink { url: string; label: string; type: 'link' | 'image' | 'file'; }
 interface MicroTopic { id: string; name: string; topicId: string; estimatedTime?: number; description?: string; referenceLinks?: RefLink[]; }
@@ -152,6 +154,12 @@ export default function AdminExamConfig() {
           </Button>
         </div>
 
+        <Tabs defaultValue="config" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="config">Syllabus</TabsTrigger>
+          <TabsTrigger value="approvals">PM Approvals</TabsTrigger>
+        </TabsList>
+        <TabsContent value="config" className="space-y-6">
         <div className="rounded-xl border border-border bg-card p-4 flex items-center justify-between">
           <div>
             <h3 className="font-semibold text-foreground">Import from PDF</h3>
@@ -279,6 +287,15 @@ export default function AdminExamConfig() {
             ))}
           </Accordion>
         </div>
+        </TabsContent>
+        <TabsContent value="approvals">
+          <div className="rounded-xl border border-border bg-card p-6">
+            <h2 className="font-semibold text-foreground mb-1">Prep Manager Change Requests</h2>
+            <p className="text-xs text-muted-foreground mb-4">Review PM-proposed syllabus changes. Approving replaces the live exam configuration.</p>
+            <ExamConfigApprovals onApproved={fetchConfig} />
+          </div>
+        </TabsContent>
+        </Tabs>
       </div>
     </AdminLayout>
   );
