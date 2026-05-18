@@ -1,68 +1,76 @@
-# AI Syllabus Parser + AI Auto-Scheduler
 
-Two new AI-powered capabilities, reusing existing patterns (Lovable AI Gateway, exam_config table, tasks table).
+# Plan: Syllabus paste parsing, PM exam-config approval, report retention, multi-party chat
 
-## 1. Syllabus PDF → AI Parsed Tree (Admin Exam Config + PM)
+## 1. AI Parsing — paste text option
 
-**New edge function: `parse-syllabus-pdf`**
-- Accepts uploaded PDF (storage path or base64).
-- Uses `google/gemini-2.5-pro` (large context + PDF understanding) via Lovable AI Gateway.
-- Prompt instructs the model to classify by paper/tier (e.g., Prelims/Mains, Paper I/II) and produce a strict JSON tree:
-  ```
-  exam → papers/tiers → subjects → topics → microtopics (with estimated_time)
-  ```
-- Returns parsed tree; nothing is auto-saved.
+In `SyllabusPDFParser.tsx`:
+- Add tabs: **PDF Upload** | **Paste Text**.
+- Paste mode: a `Textarea` for raw syllabus text + same "Parse with AI" button.
+- Edge function `parse-syllabus-pdf` extended to also accept `{ rawText }`. When `rawText` is present, skip storage upload and feed the text directly to Gemini with the same JSON-tree prompt.
 
-**UI changes in `AdminExamConfig.tsx` (and mirrored access in PM exam config view):**
-- Add "Upload Syllabus PDF" button → dialog with file input + "Parse with AI" action.
-- Loading state while edge function runs.
-- After parse: show preview of generated tree side-by-side with current config.
-- "Merge into Exam" / "Replace Exam" buttons.
-- After import, the existing tree editor lets admin/PM rename, add, delete, set estimated time and reference links — full manual adjustment.
+## 2. PM Exam Config with Admin Approval Workflow
 
-## 2. AI Auto-Schedule for Student (Student Portal)
+**New table `exam_config_proposals`** (jsonb proposal + status):
+- `id, proposed_by (uuid), exam_data (jsonb), status ('pending'|'approved'|'rejected'), admin_note, created_at, reviewed_at, reviewed_by`.
+- RLS: PMs can insert + view own proposals; admins can view/update all.
 
-**New edge function: `auto-schedule-student`**
-- Input: `studentId`, optional `daysAhead` (default 7), optional `startDate`.
-- Server fetches:
-  - Student profile (category, potential_level, available hours, wake/sleep/work times, weak/priority/favorite subjects, exam_id).
-  - Exam config (subjects → topics → microtopics with estimated time).
-  - `student_syllabus_progress` (skip already-completed microtopics).
-  - Existing tasks in window (avoid double-booking).
-- Calls `google/gemini-2.5-pro` with structured output (Zod schema) returning an array of tasks per date:
-  ```
-  [{ schedule_date, tasks: [{ title, description, subject_id, topic_id, micro_topic_id, estimated_time, priority }] }]
-  ```
-- Heuristics in prompt:
-  - Beginner → 2–3 tasks/day, prefer favorite subjects first.
-  - Intermediate → 3–5, balance weak + priority subjects.
-  - Advanced → 4–6, heavier weak-subject load + revision blocks.
-  - Total per day ≤ student's `default_available_hours * 60` minutes.
-  - Working professionals → shorter morning/evening blocks.
-- Server inserts generated tasks into `tasks` table for the PM (auth.uid()).
+**PM side** — Settings → Exam Configuration:
+- New page `PMExamConfig.tsx` (route `/settings/exam-config`) reuses the same tree editor used by Admin.
+- Shows the **current approved admin config** (read-only baseline from `exam_config`).
+- PM can click "Propose Changes" → fork to an editable copy → "Submit for Approval".
+- Their pending proposal shows a yellow **"Approval Waiting"** banner; rejected shows the admin note.
+- Once approved, admin's `exam_config` is updated and PM view reflects it.
 
-**UI changes in `StudentPortal.tsx`:**
-- New "Automate Schedule" button (PM only) near top of student detail.
-- Dialog: pick days ahead (3/7/14) + start date.
-- Shows preview of generated schedule before confirming insert.
-- On confirm → tasks appear immediately in existing schedule UI.
+**Admin side** — new tab in `AdminExamConfig.tsx`:
+- "Pending Approvals" listing all `exam_config_proposals` with status `pending`.
+- Each entry: diff/preview, Approve / Reject (+ note).
+- Approve → merges proposal into `exam_config.exam_data` and marks proposal `approved`.
 
-## Technical notes
+## 3. Mirror Admin Exam Config in every PM's Settings
 
-- Both edge functions use `corsHeaders`, `verify_jwt = false` pattern matching existing functions, and read `LOVABLE_API_KEY`.
-- PDF upload reuses existing `pdf-uploads` bucket.
-- All AI output validated via `Output.object` (Zod) before persisting.
-- No DB schema changes required — `exam_config.exam_data` (jsonb) and `tasks` already support the shape.
+The PM Settings → Exam Configuration page reads the global `exam_config` row (already shared) so any admin change is immediately visible to every PM. No duplication needed — just surface it in `Settings.tsx` with a link/tab.
+
+## 4. Reports — prevent deletion, date-wise expand/collapse history
+
+- Remove all `delete` buttons/handlers for reports in `Reports.tsx`.
+- DB: drop the "Users can delete own reports" RLS policy (migration).
+- Group reports per student → collapsible card per student → inside, list every historical report by `generated_at DESC` with expand/contract (Accordion) showing AI analysis + PPM review (read-only for old, edit only for current draft).
+
+## 5. PM ↔ Admin / PM ↔ PM chat with history
+
+**New table `chat_messages`**:
+- `id, sender_id, recipient_id, message, created_at, is_read`.
+- RLS: sender or recipient can select; sender inserts; recipient can update `is_read`.
+
+**UI** in `Messages.tsx`:
+- Left sidebar: contact list = Admin + all other PMs (queried from `profiles` joined with `user_roles`).
+- Right pane: threaded chat with selected contact, ordered by `created_at`, infinite history retained.
+- Realtime subscription on `chat_messages` filtered by `recipient_id=eq.{me}` OR `sender_id=eq.{me}`.
+- Unread badge in sidebar + `NotificationBell`.
+
+Admin's existing `admin_messages` flow stays for announcements; new `chat_messages` table handles direct 2-way history.
 
 ## Files
 
-**Created:**
-- `supabase/functions/parse-syllabus-pdf/index.ts`
-- `supabase/functions/auto-schedule-student/index.ts`
-- `src/components/admin/SyllabusPDFParser.tsx`
-- `src/components/student/AutoScheduleDialog.tsx`
+**Created**
+- `src/pages/PMExamConfig.tsx`
+- `src/components/admin/ExamConfigApprovals.tsx`
+- `supabase/migrations/<ts>_exam_proposals_chat_reports.sql`
 
-**Edited:**
-- `src/pages/AdminExamConfig.tsx` — add parser entry point + merge UI
-- `src/pages/StudentPortal.tsx` — add Automate Schedule button
-- `supabase/config.toml` — register new functions with `verify_jwt = false`
+**Edited**
+- `src/components/admin/SyllabusPDFParser.tsx` (paste tab)
+- `supabase/functions/parse-syllabus-pdf/index.ts` (accept rawText)
+- `src/pages/AdminExamConfig.tsx` (approvals tab)
+- `src/pages/Settings.tsx` (link to PM Exam Config)
+- `src/App.tsx` (new route)
+- `src/pages/Reports.tsx` (no delete, accordion history)
+- `src/pages/Messages.tsx` (direct chat threads)
+- `src/components/layout/Sidebar.tsx` (Settings sub-link if needed)
+
+## Technical notes
+
+- Approval merge strategy: full replace of `exam_config.exam_data` with proposal's tree on approve (admin can re-edit anytime). Simpler than per-node diff and matches existing "exam_data jsonb" shape.
+- Chat realtime: `ALTER PUBLICATION supabase_realtime ADD TABLE public.chat_messages`.
+- Reports deletion: also delete RLS policy AND remove client-side `.delete()` calls to avoid UI errors.
+
+Approve to proceed, or tell me to drop/adjust any item.
