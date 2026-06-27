@@ -78,7 +78,7 @@ Return ONLY this JSON object.${usingText ? `\n\nSYLLABUS TEXT:\n${rawText}` : ""
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-pro",
+        model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: usingText
@@ -89,6 +89,7 @@ Return ONLY this JSON object.${usingText ? `\n\nSYLLABUS TEXT:\n${rawText}` : ""
               ] },
         ],
         response_format: { type: "json_object" },
+        max_tokens: 16000,
       }),
     });
 
@@ -99,9 +100,19 @@ Return ONLY this JSON object.${usingText ? `\n\nSYLLABUS TEXT:\n${rawText}` : ""
     }
 
     const aiJson = await aiResp.json();
-    const content = aiJson.choices?.[0]?.message?.content;
-    if (!content) throw new Error("Empty AI response");
-    const parsed = JSON.parse(content);
+    console.log("AI finish reason:", aiJson.choices?.[0]?.finish_reason, "usage:", aiJson.usage);
+    let content = aiJson.choices?.[0]?.message?.content;
+    if (!content) throw new Error(`Empty AI response (finish_reason=${aiJson.choices?.[0]?.finish_reason})`);
+    // Strip markdown fences if present
+    content = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      const m = content.match(/\{[\s\S]*\}/);
+      if (!m) throw new Error("AI returned non-JSON content");
+      parsed = JSON.parse(m[0]);
+    }
 
     // Normalise into the app's exam tree shape (with ids)
     const examId = crypto.randomUUID();
