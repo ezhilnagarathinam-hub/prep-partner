@@ -162,7 +162,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
         syllabusCompletionPercentage = total > 0 ? Math.round((done / total) * 100) : 0;
       }
 
-      const enrichedFormData = {
+      const enrichedFormData: any = {
         ...formData,
         syllabusCompletionPercentage,
         isOldStudent,
