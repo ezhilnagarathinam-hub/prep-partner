@@ -17,11 +17,20 @@ interface StudentCardProps {
 }
 
 export function StudentCard({ student, tasks, onDelete }: StudentCardProps) {
-  const studentTasks = tasks.filter(t => t.studentId === student.id);
-  const completedTasks = studentTasks.filter(t => t.status === 'completed').length;
-  const completionRate = studentTasks.length > 0 
-    ? Math.round((completedTasks / studentTasks.length) * 100) 
+  const studentTasks = tasks.filter((t) => t.studentId === student.id);
+
+  // Today-only task completion (resets daily)
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const todaysTasks = studentTasks.filter((t) => (t.scheduleDate || '').slice(0, 10) === todayISO);
+  const todaysCompleted = todaysTasks.filter((t) => t.status === 'completed').length;
+  const completionRate = todaysTasks.length > 0
+    ? Math.round((todaysCompleted / todaysTasks.length) * 100)
     : 0;
+
+  // Carry-forward syllabus completion (persists across days)
+  const syllabusPct = (student as any).formData?.syllabusCompletionPercentage
+    ?? (student as any).formData?.previousCompletionPercentage
+    ?? 0;
 
   const statusColors = {
     active: 'bg-success/20 text-success',
@@ -84,7 +93,7 @@ export function StudentCard({ student, tasks, onDelete }: StudentCardProps) {
 
         <div className="mt-4">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">Task Completion</span>
+            <span className="text-muted-foreground">Today's Task Completion</span>
             <span className="font-medium text-foreground">{completionRate}%</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
@@ -95,10 +104,23 @@ export function StudentCard({ student, tasks, onDelete }: StudentCardProps) {
           </div>
         </div>
 
+        <div className="mt-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Syllabus Completion (carry-forward)</span>
+            <span className="font-medium text-foreground">{syllabusPct}%</span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-success to-success/70 transition-all duration-500"
+              style={{ width: `${syllabusPct}%` }}
+            />
+          </div>
+        </div>
+
         <div className="mt-4 flex items-center justify-between text-sm">
           <div className="flex items-center gap-1.5 text-muted-foreground">
             <TrendingUp className="h-4 w-4 text-success" />
-            <span>{completedTasks}/{studentTasks.length} tasks completed</span>
+            <span>{todaysCompleted}/{todaysTasks.length} tasks today</span>
           </div>
           <Link 
             to={`/student/${student.id}`}
