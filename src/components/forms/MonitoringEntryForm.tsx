@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { toISODateString, formatDateDDMMYYYY } from '@/lib/dateUtils';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import { format as fmt, subDays } from 'date-fns';
+import { subDays } from 'date-fns';
 
 interface MonitoringEntryFormProps {
   studentId: string;
