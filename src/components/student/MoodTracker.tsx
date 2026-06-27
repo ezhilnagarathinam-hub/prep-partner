@@ -14,7 +14,10 @@ const moodConfig = {
 };
 
 export function MoodTracker({ entries }: MoodTrackerProps) {
-  const moodEntries = entries.filter(e => e.mood).slice(-7);
+  // Mood resets daily — only show today's mood entries
+  const todayStr = new Date().toDateString();
+  const moodEntries = entries
+    .filter((e) => e.mood && new Date(e.timestamp).toDateString() === todayStr);
   
   const moodCounts = moodEntries.reduce((acc, entry) => {
     if (entry.mood) {
@@ -37,7 +40,7 @@ export function MoodTracker({ entries }: MoodTrackerProps) {
       </div>
 
       <div className="mt-6">
-        <p className="mb-3 text-xs font-medium text-muted-foreground">Last 7 Entries</p>
+        <p className="mb-3 text-xs font-medium text-muted-foreground">Today's Mood Updates</p>
         <div className="flex gap-2">
           {moodEntries.length > 0 ? (
             moodEntries.map((entry, i) => (
@@ -53,7 +56,7 @@ export function MoodTracker({ entries }: MoodTrackerProps) {
               </div>
             ))
           ) : (
-            <p className="text-sm text-muted-foreground">No mood entries yet</p>
+            <p className="text-sm text-muted-foreground">No mood logged today yet</p>
           )}
         </div>
       </div>

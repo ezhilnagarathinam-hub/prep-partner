@@ -141,6 +141,33 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     setIsSubmitting(true);
 
     try {
+      // Compute syllabus completion % for old students (carry-forward)
+      let syllabusCompletionPercentage = 0;
+      if (isOldStudent && selectedExam) {
+        let total = 0;
+        let done = 0;
+        selectedExam.subjects.forEach((subject: any) => {
+          subject.topics.forEach((topic: any) => {
+            if (topic.microTopics.length === 0) {
+              total += 1;
+              if (completedPortions[subject.id]?.[topic.id]?.['_topic']) done += 1;
+            } else {
+              topic.microTopics.forEach((mt: any) => {
+                total += 1;
+                if (completedPortions[subject.id]?.[topic.id]?.[mt.id]) done += 1;
+              });
+            }
+          });
+        });
+        syllabusCompletionPercentage = total > 0 ? Math.round((done / total) * 100) : 0;
+      }
+
+      const enrichedFormData: any = {
+        ...formData,
+        syllabusCompletionPercentage,
+        isOldStudent,
+      };
+
       // Insert student into Supabase
       const { data: newStudent, error } = await supabase
         .from('students')
@@ -163,7 +190,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           weak_subjects: weakSubjects,
           priority_subjects: prioritySubjects,
           optional_subject: optionalSubject || null,
-          form_data: formData,
+          form_data: enrichedFormData,
           is_old_student: isOldStudent,
           dob: dob || null,
           birthday_message: birthdayMessage || null,
@@ -186,7 +213,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
         phone: formData['3'] || '',
         enrollmentDate: new Date().toISOString(),
         status: 'active',
-        formData,
+        formData: enrichedFormData,
         category,
         examId,
         potentialLevel,
