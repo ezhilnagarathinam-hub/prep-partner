@@ -100,9 +100,14 @@ export function SyllabusPDFParser({ onImport }: Props) {
                 </div>
               ))}
             </div>
+            <p className="text-xs text-amber-600 dark:text-amber-400">⚠ Review carefully. AI only extracts what's clearly in the source — fill any gaps manually after import.</p>
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => { onImport(parsed, "merge"); setOpen(false); reset(); }}>Merge into list</Button>
-              <Button className="flex-1" onClick={() => { onImport(parsed, "replace"); setOpen(false); reset(); }}>Add as new exam</Button>
+              <Button variant="outline" className="flex-1" onClick={() => {
+                if (confirm("Merge this parsed syllabus into the existing exam list?")) { onImport(parsed, "merge"); setOpen(false); reset(); }
+              }}>Merge into list</Button>
+              <Button className="flex-1" onClick={() => {
+                if (confirm("Add this as a new exam in the configuration?")) { onImport(parsed, "replace"); setOpen(false); reset(); }
+              }}>Add as new exam</Button>
             </div>
             <Button variant="ghost" size="sm" className="w-full" onClick={() => setParsed(null)}>Re-parse</Button>
           </div>
