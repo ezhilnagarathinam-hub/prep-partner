@@ -41,16 +41,16 @@ serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const systemPrompt = `You are an expert exam syllabus parser. You analyze syllabus PDFs (UPSC, TNPSC, SSC, Banking, State PSC, etc.) and produce a STRICTLY structured JSON tree organized by paper / tier / stage when applicable.
+    const systemPrompt = `You are an expert exam syllabus parser. You analyze official exam syllabi (UPSC, TNPSC, SSC, Banking, State PSC, etc.) and return ONE strict JSON object — no markdown, no prose.
 
-RULES:
-1. Identify exam papers/tiers/stages (e.g., Prelims Paper I, Prelims Paper II/CSAT, Mains Paper I-VII, Tier 1, Tier 2). If the syllabus has no explicit tiers, use a single subject group.
-2. Each Paper/Tier becomes a Subject. If a Paper covers multiple academic subjects (e.g., Mains GS Paper 1 has History + Geography + Society), create a Subject per academic subject and prefix with the paper name (e.g., "Mains GS-I: History").
-3. Topics = major sections within a subject. Microtopics = specific items inside each topic.
-4. Estimate study time per microtopic in MINUTES (between 20 and 120 based on depth).
-5. Do NOT invent content not in the PDF. If a section is unclear, omit it.
-6. Preserve original language wording.
-7. Output STRICT JSON only - no markdown, no commentary.`;
+HARD RULES:
+1. ONLY include subjects/topics/microtopics that are explicitly present in the provided source. Do NOT invent, infer, or pad with general knowledge.
+2. If something is unclear or partially listed, include just what is stated and leave the rest out (admin will fill the gaps later).
+3. If the syllabus has Papers/Tiers/Stages, model each as a Subject (e.g. "Prelims Paper I", "Mains GS-II"). Otherwise use one Subject per academic subject named in the source.
+4. Topics = the major numbered/bulleted sections inside a subject as written. Microtopics = the items listed under each topic.
+5. Preserve the source's original wording.
+6. estimated_time in minutes (20-120) is a rough guess only.
+7. Output JSON only.`;
 
     const userPrompt = `Parse the ${usingText ? "syllabus text below" : "attached syllabus PDF"}${examName ? ` for the exam "${examName}"` : ""} into the following JSON shape:
 
@@ -74,24 +74,31 @@ RULES:
 
 Return ONLY this JSON object.${usingText ? `\n\nSYLLABUS TEXT:\n${rawText}` : ""}`;
 
-    const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+    const callModel = async (model: string) => {
+      const body: any = {
+        model,
         messages: [
           { role: "system", content: systemPrompt },
-          { role: "user", content: usingText
-            ? userPrompt
-            : [
-                { type: "text", text: userPrompt },
-                { type: "image_url", image_url: { url: `data:application/pdf;base64,${pdfData}` } },
-              ] },
+          {
+            role: "user",
+            content: usingText
+              ? userPrompt
+              : [
+                  { type: "text", text: userPrompt },
+                  { type: "file", file: { filename: "syllabus.pdf", file_data: `data:application/pdf;base64,${pdfData}` } },
+                ],
+          },
         ],
-        response_format: { type: "json_object" },
-        max_tokens: 16000,
-      }),
-    });
+        max_tokens: 8000,
+      };
+      return await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    };
+
+    let aiResp = await callModel("google/gemini-2.5-flash");
 
     if (!aiResp.ok) {
       const txt = await aiResp.text();
