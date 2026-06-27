@@ -102,14 +102,31 @@ Return ONLY this JSON object.${usingText ? `\n\nSYLLABUS TEXT:\n${rawText}` : ""
 
     if (!aiResp.ok) {
       const txt = await aiResp.text();
-      console.error("AI error", aiResp.status, txt);
+      console.error("AI error (flash)", aiResp.status, txt);
+      if (aiResp.status === 429 || aiResp.status >= 500) {
+        return new Response(JSON.stringify({ success: false, error: `AI rate-limited or upstream error: ${txt}` }),
+          { status: aiResp.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
       throw new Error(`AI parse failed: ${txt}`);
     }
 
-    const aiJson = await aiResp.json();
-    console.log("AI finish reason:", aiJson.choices?.[0]?.finish_reason, "usage:", aiJson.usage);
+    let aiJson = await aiResp.json();
+    console.log("AI finish (flash):", aiJson.choices?.[0]?.finish_reason, "usage:", aiJson.usage);
     let content = aiJson.choices?.[0]?.message?.content;
-    if (!content) throw new Error(`Empty AI response (finish_reason=${aiJson.choices?.[0]?.finish_reason})`);
+    if (!content || !content.trim()) {
+      console.log("Flash returned empty, retrying with gemini-2.5-pro");
+      const retry = await callModel("google/gemini-2.5-pro");
+      if (!retry.ok) {
+        const t = await retry.text();
+        throw new Error(`AI parse failed (pro retry): ${t}`);
+      }
+      aiJson = await retry.json();
+      console.log("AI finish (pro):", aiJson.choices?.[0]?.finish_reason, "usage:", aiJson.usage);
+      content = aiJson.choices?.[0]?.message?.content;
+    }
+    if (!content || !content.trim()) {
+      throw new Error(`AI returned no content. Try pasting a shorter section, or check that the PDF has selectable text.`);
+    }
     // Strip markdown fences if present
     content = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
     let parsed;
