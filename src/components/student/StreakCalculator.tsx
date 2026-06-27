@@ -7,37 +7,12 @@ interface StreakCalculatorProps {
 }
 
 export function StreakCalculator({ entries }: StreakCalculatorProps) {
-  const calculateStreak = () => {
-    if (entries.length === 0) return 0;
-    
-    const sortedEntries = [...entries].sort(
-      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    );
-    
-    let streak = 0;
-    let currentDate = new Date();
-    currentDate.setHours(0, 0, 0, 0);
-    
-    for (const entry of sortedEntries) {
-      const entryDate = new Date(entry.timestamp);
-      entryDate.setHours(0, 0, 0, 0);
-      
-      const diffDays = Math.floor(
-        (currentDate.getTime() - entryDate.getTime()) / (1000 * 60 * 60 * 24)
-      );
-      
-      if (diffDays <= 1) {
-        streak++;
-        currentDate = entryDate;
-      } else {
-        break;
-      }
-    }
-    
-    return streak;
-  };
-
-  const streak = calculateStreak();
+  // Streak resets daily — count only TODAY's entries
+  const today = new Date().toDateString();
+  const todayEntries = entries.filter(
+    (e) => new Date(e.timestamp).toDateString() === today
+  );
+  const streak = todayEntries.length > 0 ? 1 : 0;
   const streakLevel = streak >= 30 ? 'legendary' : streak >= 14 ? 'hot' : streak >= 7 ? 'warm' : 'starting';
 
   const levelStyles = {
@@ -51,10 +26,10 @@ export function StreakCalculator({ entries }: StreakCalculatorProps) {
     <div className="rounded-xl border border-border bg-card p-6">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">Current Streak</p>
+          <p className="text-sm font-medium text-muted-foreground">Today's Activity</p>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-display text-4xl font-bold text-foreground">{streak}</span>
-            <span className="text-lg text-muted-foreground">days</span>
+            <span className="font-display text-4xl font-bold text-foreground">{todayEntries.length}</span>
+            <span className="text-lg text-muted-foreground">entries today</span>
           </div>
         </div>
         <div className={cn(
@@ -81,14 +56,8 @@ export function StreakCalculator({ entries }: StreakCalculatorProps) {
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           {streak === 0
-            ? 'Start your streak today!'
-            : streak >= 30
-            ? '🔥 Legendary streak!'
-            : streak >= 14
-            ? '🌟 Amazing consistency!'
-            : streak >= 7
-            ? '💪 Keep it up!'
-            : `${7 - streak} more days to reach a week!`}
+            ? 'No activity logged today yet — add your first entry!'
+            : `✅ ${todayEntries.length} monitoring update(s) captured today. Resets at midnight.`}
         </p>
       </div>
     </div>
