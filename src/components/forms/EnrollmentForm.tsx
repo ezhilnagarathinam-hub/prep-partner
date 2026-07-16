@@ -652,19 +652,26 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           ))}
 
           <div className="space-y-2">
-            <Label>Exam *</Label>
-            <Select value={examId} onValueChange={setExamId}>
-              <SelectTrigger className="bg-muted/50">
-                <SelectValue placeholder="Select exam" />
-              </SelectTrigger>
-              <SelectContent>
-                {exams.map((exam) => (
-                  <SelectItem key={exam.id} value={exam.id}>
-                    {exam.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Exams * <span className="text-xs text-muted-foreground">(select one or more)</span></Label>
+            <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/30 p-3">
+              {exams.map((exam) => (
+                <label key={exam.id} className="flex items-center gap-2 cursor-pointer text-sm">
+                  <Checkbox
+                    checked={examIds.includes(exam.id)}
+                    onCheckedChange={() => toggleExam(exam.id)}
+                  />
+                  <span>{exam.name}</span>
+                </label>
+              ))}
+              {exams.length === 0 && (
+                <p className="text-xs text-muted-foreground col-span-2">No exams configured yet.</p>
+              )}
+            </div>
+            {examIds.length > 1 && (
+              <p className="text-xs text-muted-foreground">
+                Primary: <span className="font-medium">{exams.find(e => e.id === examId)?.name}</span>. Syllabus and tasks will span all selected exams.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
