@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 export default function Students() {
-  const { students, tasks, removeStudent, updateStudent } = useAppStore();
+  const { students, tasks, exams, removeStudent, updateStudent } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
@@ -99,6 +99,7 @@ export default function Students() {
               <TableRow className="hover:bg-transparent">
                 <TableHead>Student</TableHead>
                 <TableHead>Email</TableHead>
+                <TableHead>Exams</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Progress</TableHead>
                 <TableHead>Enrolled</TableHead>
@@ -119,6 +120,24 @@ export default function Students() {
                       </Link>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{student.email}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {(() => {
+                          const ids = (student.examIds && student.examIds.length > 0)
+                            ? student.examIds
+                            : (student.examId ? [student.examId] : []);
+                          if (ids.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
+                          return ids.map(id => {
+                            const ex = exams.find(e => e.id === id);
+                            return (
+                              <span key={id} className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                                {ex?.name || 'Unknown'}
+                              </span>
+                            );
+                          });
+                        })()}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <Select
                         value={student.status}
