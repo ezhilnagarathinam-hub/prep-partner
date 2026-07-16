@@ -51,7 +51,12 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
   const { user } = useAuth();
   const { addTask, updateTask, students, exams } = useAppStore();
   const student = students.find(s => s.id === studentId);
-  const exam = exams.find(e => e.id === student?.examId);
+  const studentExamIds = student?.examIds && student.examIds.length > 0
+    ? student.examIds
+    : (student?.examId ? [student.examId] : []);
+  const studentExams = exams.filter(e => studentExamIds.includes(e.id));
+  // Aggregate subjects across all exams the student is preparing for.
+  const exam = { subjects: studentExams.flatMap(e => e.subjects.map(s => ({ ...s, _examName: e.name, _examId: e.id }))) };
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [scheduleDate, setScheduleDate] = useState(editTask?.scheduleDate || '');
