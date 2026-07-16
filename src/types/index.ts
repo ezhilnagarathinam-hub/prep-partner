@@ -30,6 +30,7 @@ export interface Student {
   // Enhanced fields
   category: 'full-time' | 'coaching' | 'working-professional';
   examId?: string;
+  examIds?: string[];
   potentialLevel: 'beginner' | 'intermediate' | 'advanced';
   defaultAvailableHours: number;
   wakeUpTime: string;
