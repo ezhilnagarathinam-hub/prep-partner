@@ -165,18 +165,29 @@ export default function AdminExamConfig() {
             <h3 className="font-semibold text-foreground">Import from PDF</h3>
             <p className="text-xs text-muted-foreground">Upload a syllabus PDF — AI splits it into Subjects → Topics → Microtopics, fully editable.</p>
           </div>
-          <SyllabusPDFParser onImport={(exam, mode) => {
-            if (mode === 'replace') {
+          <SyllabusPDFParser existingExams={exams} onImport={(exam, mode, targetExamId) => {
+            if (mode === 'replace' || !targetExamId) {
               setExams([...exams, exam]);
               toast.success('Imported as new exam — remember to Save.');
-            } else {
-              // Merge by name into first existing exam, or add new
-              if (exams.length === 0) { setExams([exam]); toast.success('Imported (no existing exams) — remember to Save.'); return; }
-              const target = exams[0];
-              const merged = { ...target, subjects: [...target.subjects, ...exam.subjects.map((s: any) => ({ ...s, examId: target.id }))] };
-              setExams([merged, ...exams.slice(1)]);
-              toast.success(`Merged into "${target.name}" — remember to Save.`);
+              return;
             }
+            const target = exams.find(e => e.id === targetExamId);
+            if (!target) { toast.error('Target exam not found'); return; }
+            const bySubjectName = new Map(target.subjects.map(s => [s.name.trim().toLowerCase(), s]));
+            (exam.subjects as any[]).forEach((incoming: any) => {
+              const key = incoming.name.trim().toLowerCase();
+              const existing = bySubjectName.get(key);
+              if (existing) {
+                // Merge topics into existing subject (append; no dedupe by topic name to keep simple)
+                existing.topics = [...existing.topics, ...incoming.topics.map((t: any) => ({ ...t, subjectId: existing.id }))];
+              } else {
+                bySubjectName.set(key, { ...incoming, examId: target.id });
+              }
+            });
+            const mergedSubjects = Array.from(bySubjectName.values());
+            const merged = { ...target, subjects: mergedSubjects };
+            setExams(exams.map(e => e.id === target.id ? merged : e));
+            toast.success(`Merged into "${target.name}" — remember to Save.`);
           }} />
         </div>
 
