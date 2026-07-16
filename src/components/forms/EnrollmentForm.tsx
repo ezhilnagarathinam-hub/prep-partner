@@ -33,7 +33,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   
   // Enhanced student fields
   const [category, setCategory] = useState<'full-time' | 'coaching' | 'working-professional'>('full-time');
-  const [examId, setExamId] = useState<string>('');
+  const [examId, setExamId] = useState<string>(''); // primary exam
+  const [examIds, setExamIds] = useState<string[]>([]); // all selected exams (multi)
   const [potentialLevel, setPotentialLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [defaultAvailableHours, setDefaultAvailableHours] = useState(6);
   const [wakeUpTime, setWakeUpTime] = useState('06:00');
@@ -50,7 +51,21 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const [birthdayMessage, setBirthdayMessage] = useState('');
 
   const selectedExam = exams.find(e => e.id === examId);
-  const subjectsList = selectedExam?.subjects.map(s => s.name) || [];
+  const selectedExams = exams.filter(e => examIds.includes(e.id));
+  // Union of subject names across selected exams (case-insensitive dedup)
+  const subjectsList = Array.from(new Set(
+    selectedExams.flatMap(e => e.subjects.map(s => s.name))
+  ));
+
+  const toggleExam = (id: string) => {
+    setExamIds(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      // Keep primary examId in sync with first selected
+      if (!next.includes(examId)) setExamId(next[0] || '');
+      else if (!examId && next.length > 0) setExamId(next[0]);
+      return next;
+    });
+  };
 
   const handleAddSubject = (type: 'favorite' | 'weak' | 'priority', subject: string) => {
     if (!subject) return;
@@ -120,8 +135,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
       return;
     }
 
-    if (!examId) {
-      toast.error('Please select an exam');
+    if (examIds.length === 0) {
+      toast.error('Please select at least one exam');
       return;
     }
 
@@ -143,10 +158,10 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     try {
       // Compute syllabus completion % for old students (carry-forward)
       let syllabusCompletionPercentage = 0;
-      if (isOldStudent && selectedExam) {
+      if (isOldStudent && selectedExams.length > 0) {
         let total = 0;
         let done = 0;
-        selectedExam.subjects.forEach((subject: any) => {
+        selectedExams.forEach((ex: any) => ex.subjects.forEach((subject: any) => {
           subject.topics.forEach((topic: any) => {
             if (topic.microTopics.length === 0) {
               total += 1;
@@ -158,7 +173,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
               });
             }
           });
-        });
+        }));
         syllabusCompletionPercentage = total > 0 ? Math.round((done / total) * 100) : 0;
       }
 
@@ -166,6 +181,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
         ...formData,
         syllabusCompletionPercentage,
         isOldStudent,
+        examIds,
       };
 
       // Insert student into Supabase
@@ -178,7 +194,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           phone: formData['3'] || null,
           status: 'active',
           category,
-          exam_id: examId,
+          exam_id: examId || examIds[0] || null,
+          exam_ids: examIds,
           potential_level: potentialLevel,
           default_available_hours: defaultAvailableHours,
           wake_up_time: wakeUpTime,
@@ -232,21 +249,19 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
       });
 
       // Initialize syllabus
-      if (examId) {
-        initializeSyllabusForStudent(newStudent.id, examId);
-      }
+      examIds.forEach(eid => initializeSyllabusForStudent(newStudent.id, eid));
 
       // Save completed portions for old students to Supabase
-      if (isOldStudent && examId && selectedExam) {
+      if (isOldStudent && selectedExams.length > 0) {
         const syllabusRows: any[] = [];
-        selectedExam.subjects.forEach(subject => {
+        selectedExams.forEach(ex => ex.subjects.forEach(subject => {
           subject.topics.forEach(topic => {
             if (topic.microTopics.length === 0) {
               const isCompleted = completedPortions[subject.id]?.[topic.id]?.['_topic'] || false;
               syllabusRows.push({
                 student_id: newStudent.id,
                 user_id: user.id,
-                exam_id: examId,
+                exam_id: ex.id,
                 subject_id: subject.id,
                 subject_name: subject.name,
                 topic_id: topic.id,
@@ -260,7 +275,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
                 syllabusRows.push({
                   student_id: newStudent.id,
                   user_id: user.id,
-                  exam_id: examId,
+                  exam_id: ex.id,
                   subject_id: subject.id,
                   subject_name: subject.name,
                   topic_id: topic.id,
@@ -273,7 +288,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
               });
             }
           });
-        });
+        }));
 
         if (syllabusRows.length > 0) {
           await supabase.from('student_syllabus_progress').insert(syllabusRows);
