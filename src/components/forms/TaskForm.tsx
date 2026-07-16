@@ -254,7 +254,10 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
         const scheduleGroupId = crypto.randomUUID();
 
         // Insert all tasks into Supabase
-        const tasksToInsert = validTasks.map(task => ({
+        const tasksToInsert = validTasks.map(task => {
+          const subj = exam.subjects.find((s: any) => s.id === task.subjectId) as any;
+          const taskExamId = subj?._examId || student?.examId || studentExamIds[0] || null;
+          return ({
           user_id: user.id,
           student_id: studentId,
           title: task.title,
@@ -262,7 +265,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           deadline,
           status: 'pending',
           priority: task.priority,
-          exam_id: student?.examId || null,
+          exam_id: taskExamId,
           subject_id: task.subjectId || null,
           topic_id: task.topicId || null,
           micro_topic_id: task.microTopicId || null,
@@ -271,7 +274,8 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           is_pinned: false,
           schedule_group_id: scheduleGroupId,
           reference_links: task.referenceLinks.filter(l => l.url.trim()),
-        } as any));
+          } as any);
+        });
 
         const { data, error } = await supabase
           .from('tasks')
@@ -291,7 +295,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
             status: 'pending',
             priority: validTasks[idx].priority,
             createdAt: dbTask.created_at,
-            examId: student?.examId,
+            examId: (exam.subjects.find((s: any) => s.id === validTasks[idx].subjectId) as any)?._examId || student?.examId,
             subjectId: validTasks[idx].subjectId || undefined,
             topicId: validTasks[idx].topicId || undefined,
             microTopicId: validTasks[idx].microTopicId || undefined,
