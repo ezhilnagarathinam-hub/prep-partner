@@ -538,8 +538,10 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                     <SelectValue placeholder="Select" />
                   </SelectTrigger>
                   <SelectContent>
-                    {getSubjects().map((subject) => (
-                      <SelectItem key={subject.id} value={subject.id}>{subject.name}</SelectItem>
+                    {getSubjects().map((subject: any) => (
+                      <SelectItem key={subject.id} value={subject.id}>
+                        {subject.name}{studentExams.length > 1 && subject._examName ? ` — ${subject._examName}` : ''}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
