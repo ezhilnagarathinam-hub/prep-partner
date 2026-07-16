@@ -14,6 +14,7 @@ interface SupabaseTask {
   created_at: string;
   completed_at: string | null;
   exam_id: string | null;
+  exam_ids: any;
   subject_id: string | null;
   topic_id: string | null;
   micro_topic_id: string | null;
@@ -37,6 +38,7 @@ interface SupabaseStudent {
   status: string;
   category: string | null;
   exam_id: string | null;
+  exam_ids: any;
   potential_level: string | null;
   default_available_hours: number | null;
   wake_up_time: string | null;
@@ -103,6 +105,7 @@ export function useSupabaseData() {
           birthdayMessage: s.birthday_message || undefined,
           category: (s.category || 'full-time') as 'full-time' | 'coaching' | 'working-professional',
           examId: s.exam_id || undefined,
+          examIds: Array.isArray(s.exam_ids) ? s.exam_ids : (s.exam_id ? [s.exam_id] : []),
           potentialLevel: (s.potential_level || 'beginner') as 'beginner' | 'intermediate' | 'advanced',
           defaultAvailableHours: s.default_available_hours || 6,
           wakeUpTime: s.wake_up_time || '06:00',

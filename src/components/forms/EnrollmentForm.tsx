@@ -33,7 +33,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   
   // Enhanced student fields
   const [category, setCategory] = useState<'full-time' | 'coaching' | 'working-professional'>('full-time');
-  const [examId, setExamId] = useState<string>('');
+  const [examId, setExamId] = useState<string>(''); // primary exam
+  const [examIds, setExamIds] = useState<string[]>([]); // all selected exams (multi)
   const [potentialLevel, setPotentialLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [defaultAvailableHours, setDefaultAvailableHours] = useState(6);
   const [wakeUpTime, setWakeUpTime] = useState('06:00');
@@ -50,7 +51,21 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
   const [birthdayMessage, setBirthdayMessage] = useState('');
 
   const selectedExam = exams.find(e => e.id === examId);
-  const subjectsList = selectedExam?.subjects.map(s => s.name) || [];
+  const selectedExams = exams.filter(e => examIds.includes(e.id));
+  // Union of subject names across selected exams (case-insensitive dedup)
+  const subjectsList = Array.from(new Set(
+    selectedExams.flatMap(e => e.subjects.map(s => s.name))
+  ));
+
+  const toggleExam = (id: string) => {
+    setExamIds(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      // Keep primary examId in sync with first selected
+      if (!next.includes(examId)) setExamId(next[0] || '');
+      else if (!examId && next.length > 0) setExamId(next[0]);
+      return next;
+    });
+  };
 
   const handleAddSubject = (type: 'favorite' | 'weak' | 'priority', subject: string) => {
     if (!subject) return;
@@ -120,8 +135,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
       return;
     }
 
-    if (!examId) {
-      toast.error('Please select an exam');
+    if (examIds.length === 0) {
+      toast.error('Please select at least one exam');
       return;
     }
 
@@ -143,10 +158,10 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
     try {
       // Compute syllabus completion % for old students (carry-forward)
       let syllabusCompletionPercentage = 0;
-      if (isOldStudent && selectedExam) {
+      if (isOldStudent && selectedExams.length > 0) {
         let total = 0;
         let done = 0;
-        selectedExam.subjects.forEach((subject: any) => {
+        selectedExams.forEach((ex: any) => ex.subjects.forEach((subject: any) => {
           subject.topics.forEach((topic: any) => {
             if (topic.microTopics.length === 0) {
               total += 1;
@@ -158,7 +173,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
               });
             }
           });
-        });
+        }));
         syllabusCompletionPercentage = total > 0 ? Math.round((done / total) * 100) : 0;
       }
 
@@ -166,6 +181,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
         ...formData,
         syllabusCompletionPercentage,
         isOldStudent,
+        examIds,
       };
 
       // Insert student into Supabase
@@ -178,7 +194,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           phone: formData['3'] || null,
           status: 'active',
           category,
-          exam_id: examId,
+          exam_id: examId || examIds[0] || null,
+          exam_ids: examIds,
           potential_level: potentialLevel,
           default_available_hours: defaultAvailableHours,
           wake_up_time: wakeUpTime,
@@ -232,21 +249,19 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
       });
 
       // Initialize syllabus
-      if (examId) {
-        initializeSyllabusForStudent(newStudent.id, examId);
-      }
+      examIds.forEach(eid => initializeSyllabusForStudent(newStudent.id, eid));
 
       // Save completed portions for old students to Supabase
-      if (isOldStudent && examId && selectedExam) {
+      if (isOldStudent && selectedExams.length > 0) {
         const syllabusRows: any[] = [];
-        selectedExam.subjects.forEach(subject => {
+        selectedExams.forEach(ex => ex.subjects.forEach(subject => {
           subject.topics.forEach(topic => {
             if (topic.microTopics.length === 0) {
               const isCompleted = completedPortions[subject.id]?.[topic.id]?.['_topic'] || false;
               syllabusRows.push({
                 student_id: newStudent.id,
                 user_id: user.id,
-                exam_id: examId,
+                exam_id: ex.id,
                 subject_id: subject.id,
                 subject_name: subject.name,
                 topic_id: topic.id,
@@ -260,7 +275,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
                 syllabusRows.push({
                   student_id: newStudent.id,
                   user_id: user.id,
-                  exam_id: examId,
+                  exam_id: ex.id,
                   subject_id: subject.id,
                   subject_name: subject.name,
                   topic_id: topic.id,
@@ -273,7 +288,7 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
               });
             }
           });
-        });
+        }));
 
         if (syllabusRows.length > 0) {
           await supabase.from('student_syllabus_progress').insert(syllabusRows);
@@ -361,9 +376,9 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           Check the subjects/topics already completed. Remaining topics will be assigned.
         </p>
 
-        {selectedExam ? (
+        {selectedExams.length > 0 ? (
           <Accordion type="multiple" className="space-y-2">
-            {selectedExam.subjects.map((subject) => {
+            {selectedExams.flatMap(ex => ex.subjects.map(subject => ({ ...subject, _examName: ex.name }))).map((subject: any) => {
               const allMTs = subject.topics.flatMap(t => 
                 t.microTopics.length === 0 
                   ? [{ sId: subject.id, tId: t.id, mtId: '_topic' }]
@@ -382,7 +397,10 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
                         onClick={(e) => e.stopPropagation()}
                       />
                       <BookOpen className="h-4 w-4 text-primary" />
-                      <span className="font-medium flex-1 text-left">{subject.name}</span>
+                      <span className="font-medium flex-1 text-left">
+                        {subject.name}
+                        {examIds.length > 1 && <span className="ml-2 text-xs text-muted-foreground">({subject._examName})</span>}
+                      </span>
                       <span className="text-xs text-muted-foreground">{completedCount}/{allMTs.length}</span>
                     </div>
                   </AccordionTrigger>
@@ -456,8 +474,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
               </div>
             ))}
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Exam:</span>
-              <span className="font-medium">{selectedExam?.name || '-'}</span>
+              <span className="text-muted-foreground">Exams:</span>
+              <span className="font-medium text-right">{selectedExams.map(e => e.name).join(', ') || '-'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Category:</span>
@@ -637,19 +655,26 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           ))}
 
           <div className="space-y-2">
-            <Label>Exam *</Label>
-            <Select value={examId} onValueChange={setExamId}>
-              <SelectTrigger className="bg-muted/50">
-                <SelectValue placeholder="Select exam" />
-              </SelectTrigger>
-              <SelectContent>
-                {exams.map((exam) => (
-                  <SelectItem key={exam.id} value={exam.id}>
-                    {exam.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Exams * <span className="text-xs text-muted-foreground">(select one or more)</span></Label>
+            <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/30 p-3">
+              {exams.map((exam) => (
+                <label key={exam.id} className="flex items-center gap-2 cursor-pointer text-sm">
+                  <Checkbox
+                    checked={examIds.includes(exam.id)}
+                    onCheckedChange={() => toggleExam(exam.id)}
+                  />
+                  <span>{exam.name}</span>
+                </label>
+              ))}
+              {exams.length === 0 && (
+                <p className="text-xs text-muted-foreground col-span-2">No exams configured yet.</p>
+              )}
+            </div>
+            {examIds.length > 1 && (
+              <p className="text-xs text-muted-foreground">
+                Primary: <span className="font-medium">{exams.find(e => e.id === examId)?.name}</span>. Syllabus and tasks will span all selected exams.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

@@ -664,6 +664,7 @@ export type Database = {
           email: string | null
           enrollment_date: string
           exam_id: string | null
+          exam_ids: Json
           favorite_subjects: Json | null
           form_data: Json | null
           free_time_hours: number | null
@@ -692,6 +693,7 @@ export type Database = {
           email?: string | null
           enrollment_date?: string
           exam_id?: string | null
+          exam_ids?: Json
           favorite_subjects?: Json | null
           form_data?: Json | null
           free_time_hours?: number | null
@@ -720,6 +722,7 @@ export type Database = {
           email?: string | null
           enrollment_date?: string
           exam_id?: string | null
+          exam_ids?: Json
           favorite_subjects?: Json | null
           form_data?: Json | null
           free_time_hours?: number | null

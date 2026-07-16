@@ -171,9 +171,27 @@ export default function PMExamConfig() {
               <h3 className="font-semibold text-foreground">Import from PDF or paste text</h3>
               <p className="text-xs text-muted-foreground">AI splits content into Subjects → Topics → Microtopics.</p>
             </div>
-            <SyllabusPDFParser onImport={(exam, mode) => {
-              if (mode === 'replace' || exams.length === 0) { setExams([...exams, exam]); toast.success('Added — remember to submit.'); }
-              else { const target = exams[0]; const merged = { ...target, subjects: [...target.subjects, ...exam.subjects.map((s: any) => ({ ...s, examId: target.id }))] }; setExams([merged, ...exams.slice(1)]); toast.success(`Merged into "${target.name}".`); }
+            <SyllabusPDFParser existingExams={exams} onImport={(exam, mode, targetExamId) => {
+              if (mode === 'replace' || !targetExamId) {
+                setExams([...exams, exam]);
+                toast.success('Added — remember to submit.');
+                return;
+              }
+              const target = exams.find(e => e.id === targetExamId);
+              if (!target) { toast.error('Target exam not found'); return; }
+              const bySubjectName = new Map(target.subjects.map((s: any) => [s.name.trim().toLowerCase(), s]));
+              (exam.subjects as any[]).forEach((incoming: any) => {
+                const key = incoming.name.trim().toLowerCase();
+                const existing = bySubjectName.get(key);
+                if (existing) {
+                  existing.topics = [...existing.topics, ...incoming.topics.map((t: any) => ({ ...t, subjectId: existing.id }))];
+                } else {
+                  bySubjectName.set(key, { ...incoming, examId: target.id });
+                }
+              });
+              const merged = { ...target, subjects: Array.from(bySubjectName.values()) };
+              setExams(exams.map((e: any) => e.id === target.id ? merged : e));
+              toast.success(`Merged into "${target.name}".`);
             }} />
           </div>
         )}
