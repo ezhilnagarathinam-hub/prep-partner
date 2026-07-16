@@ -376,9 +376,9 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
           Check the subjects/topics already completed. Remaining topics will be assigned.
         </p>
 
-        {selectedExam ? (
+        {selectedExams.length > 0 ? (
           <Accordion type="multiple" className="space-y-2">
-            {selectedExam.subjects.map((subject) => {
+            {selectedExams.flatMap(ex => ex.subjects.map(subject => ({ ...subject, _examName: ex.name }))).map((subject: any) => {
               const allMTs = subject.topics.flatMap(t => 
                 t.microTopics.length === 0 
                   ? [{ sId: subject.id, tId: t.id, mtId: '_topic' }]
@@ -397,7 +397,10 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
                         onClick={(e) => e.stopPropagation()}
                       />
                       <BookOpen className="h-4 w-4 text-primary" />
-                      <span className="font-medium flex-1 text-left">{subject.name}</span>
+                      <span className="font-medium flex-1 text-left">
+                        {subject.name}
+                        {examIds.length > 1 && <span className="ml-2 text-xs text-muted-foreground">({subject._examName})</span>}
+                      </span>
                       <span className="text-xs text-muted-foreground">{completedCount}/{allMTs.length}</span>
                     </div>
                   </AccordionTrigger>
