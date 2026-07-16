@@ -38,6 +38,7 @@ interface SupabaseStudent {
   status: string;
   category: string | null;
   exam_id: string | null;
+  exam_ids: any;
   potential_level: string | null;
   default_available_hours: number | null;
   wake_up_time: string | null;
