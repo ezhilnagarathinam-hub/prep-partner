@@ -474,8 +474,8 @@ export function EnrollmentForm({ onSuccess }: EnrollmentFormProps) {
               </div>
             ))}
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Exam:</span>
-              <span className="font-medium">{selectedExam?.name || '-'}</span>
+              <span className="text-muted-foreground">Exams:</span>
+              <span className="font-medium text-right">{selectedExams.map(e => e.name).join(', ') || '-'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Category:</span>
