@@ -7,8 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { Copy, Plus, Trash2, Loader2, Link as LinkIcon, Image as ImageIcon, X, Upload, FileIcon } from 'lucide-react';
+import { Copy, Plus, Trash2, Loader2, Link as LinkIcon, Image as ImageIcon, X, Upload, FileIcon, BookPlus } from 'lucide-react';
+import { TaskParserDialog, ParsedTask } from './TaskParserDialog';
+import { SyllabusAddDialog } from './SyllabusAddDialog';
 
 interface ReferenceLink {
   url: string;
@@ -58,6 +61,9 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
   // Aggregate subjects across all exams the student is preparing for.
   const exam = { subjects: studentExams.flatMap(e => e.subjects.map(s => ({ ...s, _examName: e.name, _examId: e.id }))) };
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [extraStudentIds, setExtraStudentIds] = useState<string[]>([]);
+  const [syllabusPrompt, setSyllabusPrompt] = useState<{ taskId: string; name: string } | null>(null);
+  const targetStudentIds = [studentId, ...extraStudentIds];
 
   const [scheduleDate, setScheduleDate] = useState(editTask?.scheduleDate || '');
   const [deadline, setDeadline] = useState(editTask?.deadline || '');
@@ -99,6 +105,22 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
       referenceLinks: [],
       priority: 'medium',
     }]);
+  };
+
+  const applyParsedTasks = (parsed: ParsedTask[], mode: 'replace' | 'append') => {
+    const items: TaskItem[] = parsed.map(p => ({
+      id: crypto.randomUUID(),
+      title: p.title,
+      description: p.description,
+      estimatedTime: p.estimatedTime,
+      subjectId: p.subjectId,
+      topicId: p.topicId,
+      microTopicId: p.microTopicId,
+      referenceLinks: p.referenceLinks,
+      priority: p.priority,
+    }));
+    setTasks(prev => (mode === 'append' ? [...prev.filter(t => t.title.trim()), ...items] : items));
+    toast.success(`${items.length} task(s) loaded into the form`);
   };
 
   const addReferenceLink = (taskId: string, type: 'link' | 'image' | 'file') => {
@@ -251,62 +273,75 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
 
         toast.success('Task updated successfully!');
       } else {
-        const scheduleGroupId = crypto.randomUUID();
-
-        // Insert all tasks into Supabase
-        const tasksToInsert = validTasks.map(task => {
-          const subj = exam.subjects.find((s: any) => s.id === task.subjectId) as any;
-          const taskExamId = subj?._examId || student?.examId || studentExamIds[0] || null;
-          return ({
-          user_id: user.id,
-          student_id: studentId,
-          title: task.title,
-          description: task.description || null,
-          deadline,
-          status: 'pending',
-          priority: task.priority,
-          exam_id: taskExamId,
-          subject_id: task.subjectId || null,
-          topic_id: task.topicId || null,
-          micro_topic_id: task.microTopicId || null,
-          schedule_date: scheduleDate,
-          estimated_time: task.estimatedTime,
-          is_pinned: false,
-          schedule_group_id: scheduleGroupId,
-          reference_links: task.referenceLinks.filter(l => l.url.trim()),
-          } as any);
+        // One schedule group per student so each profile stays independent.
+        const groupByStudent: Record<string, string> = {};
+        const rows: any[] = [];
+        targetStudentIds.forEach(sid => {
+          const groupId = crypto.randomUUID();
+          groupByStudent[sid] = groupId;
+          const target = students.find(s => s.id === sid);
+          const targetExamIds = target?.examIds?.length ? target.examIds : (target?.examId ? [target.examId] : []);
+          validTasks.forEach(task => {
+            const subj = exam.subjects.find((s: any) => s.id === task.subjectId) as any;
+            const subjExamId = subj?._examId;
+            const taskExamId = subjExamId && targetExamIds.includes(subjExamId)
+              ? subjExamId
+              : (target?.examId || targetExamIds[0] || null);
+            rows.push({
+              user_id: user.id,
+              student_id: sid,
+              title: task.title,
+              description: task.description || null,
+              deadline,
+              status: 'pending',
+              priority: task.priority,
+              exam_id: taskExamId,
+              subject_id: task.subjectId || null,
+              topic_id: task.topicId || null,
+              micro_topic_id: task.microTopicId || null,
+              schedule_date: scheduleDate,
+              estimated_time: task.estimatedTime,
+              is_pinned: false,
+              schedule_group_id: groupId,
+              reference_links: task.referenceLinks.filter(l => l.url.trim()),
+            });
+          });
         });
 
         const { data, error } = await supabase
           .from('tasks')
-          .insert(tasksToInsert)
+          .insert(rows)
           .select();
 
         if (error) throw error;
 
         // Also add to local store for immediate UI update
-        (data || []).forEach((dbTask: any, idx: number) => {
+        (data || []).forEach((dbTask: any) => {
           addTask({
             id: dbTask.id,
-            studentId,
-            title: validTasks[idx].title,
-            description: validTasks[idx].description,
+            studentId: dbTask.student_id,
+            title: dbTask.title,
+            description: dbTask.description || '',
             deadline,
             status: 'pending',
-            priority: validTasks[idx].priority,
+            priority: dbTask.priority,
             createdAt: dbTask.created_at,
-            examId: (exam.subjects.find((s: any) => s.id === validTasks[idx].subjectId) as any)?._examId || student?.examId,
-            subjectId: validTasks[idx].subjectId || undefined,
-            topicId: validTasks[idx].topicId || undefined,
-            microTopicId: validTasks[idx].microTopicId || undefined,
+            examId: dbTask.exam_id || undefined,
+            subjectId: dbTask.subject_id || undefined,
+            topicId: dbTask.topic_id || undefined,
+            microTopicId: dbTask.micro_topic_id || undefined,
             scheduleDate,
-            estimatedTime: validTasks[idx].estimatedTime,
+            estimatedTime: dbTask.estimated_time || 30,
             isPinned: false,
-            scheduleGroupId,
+            scheduleGroupId: dbTask.schedule_group_id || groupByStudent[dbTask.student_id],
           });
         });
 
-        toast.success(`${validTasks.length} task(s) created successfully!`);
+        toast.success(
+          targetStudentIds.length > 1
+            ? `${validTasks.length} task(s) assigned to ${targetStudentIds.length} students`
+            : `${validTasks.length} task(s) created successfully!`
+        );
       }
 
       onSuccess?.();
@@ -319,13 +354,15 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
   };
 
   const copyToWhatsApp = () => {
-    const scheduleText = generateScheduleText();
-    navigator.clipboard.writeText(scheduleText);
+    const text = targetStudentIds
+      .map(sid => generateScheduleText(students.find(s => s.id === sid)?.name || 'Student'))
+      .join('\n-------------------\n\n');
+    navigator.clipboard.writeText(text);
     toast.success('Schedule copied! Paste in WhatsApp');
   };
 
-  const generateScheduleText = () => {
-    let text = `${student?.name || 'Student'} — ${scheduleDate ? new Date(scheduleDate).toLocaleDateString() : ''}\n\n`;
+  const generateScheduleText = (studentName = student?.name || 'Student') => {
+    let text = `${studentName} — ${scheduleDate ? new Date(scheduleDate).toLocaleDateString('en-GB') : ''}\n\n`;
     const valid = tasks.filter(t => t.title.trim());
     valid.forEach((task, index) => {
       const subject = exam?.subjects.find(s => s.id === task.subjectId);
@@ -356,6 +393,39 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+      {!editTask && (
+        <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-sm font-semibold">Bulk tools</Label>
+            <TaskParserDialog subjects={getSubjects()} onParsed={applyParsedTasks} />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs">Also assign the same tasks to</Label>
+            <div className="max-h-32 overflow-y-auto grid grid-cols-2 gap-1 rounded-md border border-border bg-background p-2">
+              {students.filter(s => s.id !== studentId).length === 0 && (
+                <p className="text-xs text-muted-foreground col-span-2">No other students enrolled.</p>
+              )}
+              {students.filter(s => s.id !== studentId).map(s => (
+                <label key={s.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                  <Checkbox
+                    checked={extraStudentIds.includes(s.id)}
+                    onCheckedChange={() =>
+                      setExtraStudentIds(prev => prev.includes(s.id) ? prev.filter(i => i !== s.id) : [...prev, s.id])
+                    }
+                  />
+                  <span className="truncate">{s.name}</span>
+                </label>
+              ))}
+            </div>
+            {extraStudentIds.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Each student gets their own copy of these tasks, tracked individually in their profile.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="scheduleDate">Schedule Date *</Label>
@@ -406,12 +476,26 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
               )}
             </div>
 
-            <Input
-              placeholder="Task title *"
-              value={task.title}
-              onChange={(e) => updateTaskItem(task.id, 'title', e.target.value)}
-              className="bg-background"
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Task title *"
+                value={task.title}
+                onChange={(e) => updateTaskItem(task.id, 'title', e.target.value)}
+                className="bg-background"
+              />
+              {!task.topicId && task.title.trim() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  title="Not in the syllabus? Add it or map it to an existing topic"
+                  onClick={() => setSyllabusPrompt({ taskId: task.id, name: task.title.trim() })}
+                >
+                  <BookPlus className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
 
             <div className="space-y-1">
               <Label className="text-xs">Priority</Label>
@@ -635,6 +719,20 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           </Button>
         )}
       </div>
+
+      {syllabusPrompt && (
+        <SyllabusAddDialog
+          open={!!syllabusPrompt}
+          onOpenChange={(o) => { if (!o) setSyllabusPrompt(null); }}
+          name={syllabusPrompt.name}
+          subjects={getSubjects()}
+          onResolved={({ subjectId, topicId, microTopicId }) => {
+            const id = syllabusPrompt.taskId;
+            setTasks(prev => prev.map(t => t.id === id ? { ...t, subjectId, topicId, microTopicId } : t));
+            setSyllabusPrompt(null);
+          }}
+        />
+      )}
     </form>
   );
 }
