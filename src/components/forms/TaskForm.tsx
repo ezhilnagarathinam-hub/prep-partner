@@ -273,62 +273,75 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
 
         toast.success('Task updated successfully!');
       } else {
-        const scheduleGroupId = crypto.randomUUID();
-
-        // Insert all tasks into Supabase
-        const tasksToInsert = validTasks.map(task => {
-          const subj = exam.subjects.find((s: any) => s.id === task.subjectId) as any;
-          const taskExamId = subj?._examId || student?.examId || studentExamIds[0] || null;
-          return ({
-          user_id: user.id,
-          student_id: studentId,
-          title: task.title,
-          description: task.description || null,
-          deadline,
-          status: 'pending',
-          priority: task.priority,
-          exam_id: taskExamId,
-          subject_id: task.subjectId || null,
-          topic_id: task.topicId || null,
-          micro_topic_id: task.microTopicId || null,
-          schedule_date: scheduleDate,
-          estimated_time: task.estimatedTime,
-          is_pinned: false,
-          schedule_group_id: scheduleGroupId,
-          reference_links: task.referenceLinks.filter(l => l.url.trim()),
-          } as any);
+        // One schedule group per student so each profile stays independent.
+        const groupByStudent: Record<string, string> = {};
+        const rows: any[] = [];
+        targetStudentIds.forEach(sid => {
+          const groupId = crypto.randomUUID();
+          groupByStudent[sid] = groupId;
+          const target = students.find(s => s.id === sid);
+          const targetExamIds = target?.examIds?.length ? target.examIds : (target?.examId ? [target.examId] : []);
+          validTasks.forEach(task => {
+            const subj = exam.subjects.find((s: any) => s.id === task.subjectId) as any;
+            const subjExamId = subj?._examId;
+            const taskExamId = subjExamId && targetExamIds.includes(subjExamId)
+              ? subjExamId
+              : (target?.examId || targetExamIds[0] || null);
+            rows.push({
+              user_id: user.id,
+              student_id: sid,
+              title: task.title,
+              description: task.description || null,
+              deadline,
+              status: 'pending',
+              priority: task.priority,
+              exam_id: taskExamId,
+              subject_id: task.subjectId || null,
+              topic_id: task.topicId || null,
+              micro_topic_id: task.microTopicId || null,
+              schedule_date: scheduleDate,
+              estimated_time: task.estimatedTime,
+              is_pinned: false,
+              schedule_group_id: groupId,
+              reference_links: task.referenceLinks.filter(l => l.url.trim()),
+            });
+          });
         });
 
         const { data, error } = await supabase
           .from('tasks')
-          .insert(tasksToInsert)
+          .insert(rows)
           .select();
 
         if (error) throw error;
 
         // Also add to local store for immediate UI update
-        (data || []).forEach((dbTask: any, idx: number) => {
+        (data || []).forEach((dbTask: any) => {
           addTask({
             id: dbTask.id,
-            studentId,
-            title: validTasks[idx].title,
-            description: validTasks[idx].description,
+            studentId: dbTask.student_id,
+            title: dbTask.title,
+            description: dbTask.description || '',
             deadline,
             status: 'pending',
-            priority: validTasks[idx].priority,
+            priority: dbTask.priority,
             createdAt: dbTask.created_at,
-            examId: (exam.subjects.find((s: any) => s.id === validTasks[idx].subjectId) as any)?._examId || student?.examId,
-            subjectId: validTasks[idx].subjectId || undefined,
-            topicId: validTasks[idx].topicId || undefined,
-            microTopicId: validTasks[idx].microTopicId || undefined,
+            examId: dbTask.exam_id || undefined,
+            subjectId: dbTask.subject_id || undefined,
+            topicId: dbTask.topic_id || undefined,
+            microTopicId: dbTask.micro_topic_id || undefined,
             scheduleDate,
-            estimatedTime: validTasks[idx].estimatedTime,
+            estimatedTime: dbTask.estimated_time || 30,
             isPinned: false,
-            scheduleGroupId,
+            scheduleGroupId: dbTask.schedule_group_id || groupByStudent[dbTask.student_id],
           });
         });
 
-        toast.success(`${validTasks.length} task(s) created successfully!`);
+        toast.success(
+          targetStudentIds.length > 1
+            ? `${validTasks.length} task(s) assigned to ${targetStudentIds.length} students`
+            : `${validTasks.length} task(s) created successfully!`
+        );
       }
 
       onSuccess?.();
