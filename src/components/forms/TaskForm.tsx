@@ -393,6 +393,39 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+      {!editTask && (
+        <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-sm font-semibold">Bulk tools</Label>
+            <TaskParserDialog subjects={getSubjects()} onParsed={applyParsedTasks} />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs">Also assign the same tasks to</Label>
+            <div className="max-h-32 overflow-y-auto grid grid-cols-2 gap-1 rounded-md border border-border bg-background p-2">
+              {students.filter(s => s.id !== studentId).length === 0 && (
+                <p className="text-xs text-muted-foreground col-span-2">No other students enrolled.</p>
+              )}
+              {students.filter(s => s.id !== studentId).map(s => (
+                <label key={s.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                  <Checkbox
+                    checked={extraStudentIds.includes(s.id)}
+                    onCheckedChange={() =>
+                      setExtraStudentIds(prev => prev.includes(s.id) ? prev.filter(i => i !== s.id) : [...prev, s.id])
+                    }
+                  />
+                  <span className="truncate">{s.name}</span>
+                </label>
+              ))}
+            </div>
+            {extraStudentIds.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Each student gets their own copy of these tasks, tracked individually in their profile.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="scheduleDate">Schedule Date *</Label>
@@ -443,12 +476,26 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
               )}
             </div>
 
-            <Input
-              placeholder="Task title *"
-              value={task.title}
-              onChange={(e) => updateTaskItem(task.id, 'title', e.target.value)}
-              className="bg-background"
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Task title *"
+                value={task.title}
+                onChange={(e) => updateTaskItem(task.id, 'title', e.target.value)}
+                className="bg-background"
+              />
+              {!task.topicId && task.title.trim() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  title="Not in the syllabus? Add it or map it to an existing topic"
+                  onClick={() => setSyllabusPrompt({ taskId: task.id, name: task.title.trim() })}
+                >
+                  <BookPlus className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
 
             <div className="space-y-1">
               <Label className="text-xs">Priority</Label>
@@ -672,6 +719,20 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
           </Button>
         )}
       </div>
+
+      {syllabusPrompt && (
+        <SyllabusAddDialog
+          open={!!syllabusPrompt}
+          onOpenChange={(o) => { if (!o) setSyllabusPrompt(null); }}
+          name={syllabusPrompt.name}
+          subjects={getSubjects()}
+          onResolved={({ subjectId, topicId, microTopicId }) => {
+            const id = syllabusPrompt.taskId;
+            setTasks(prev => prev.map(t => t.id === id ? { ...t, subjectId, topicId, microTopicId } : t));
+            setSyllabusPrompt(null);
+          }}
+        />
+      )}
     </form>
   );
 }
