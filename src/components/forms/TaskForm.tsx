@@ -7,8 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { Copy, Plus, Trash2, Loader2, Link as LinkIcon, Image as ImageIcon, X, Upload, FileIcon } from 'lucide-react';
+import { Copy, Plus, Trash2, Loader2, Link as LinkIcon, Image as ImageIcon, X, Upload, FileIcon, BookPlus } from 'lucide-react';
+import { TaskParserDialog, ParsedTask } from './TaskParserDialog';
+import { SyllabusAddDialog } from './SyllabusAddDialog';
 
 interface ReferenceLink {
   url: string;
@@ -58,6 +61,9 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
   // Aggregate subjects across all exams the student is preparing for.
   const exam = { subjects: studentExams.flatMap(e => e.subjects.map(s => ({ ...s, _examName: e.name, _examId: e.id }))) };
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [extraStudentIds, setExtraStudentIds] = useState<string[]>([]);
+  const [syllabusPrompt, setSyllabusPrompt] = useState<{ taskId: string; name: string } | null>(null);
+  const targetStudentIds = [studentId, ...extraStudentIds];
 
   const [scheduleDate, setScheduleDate] = useState(editTask?.scheduleDate || '');
   const [deadline, setDeadline] = useState(editTask?.deadline || '');
@@ -99,6 +105,22 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
       referenceLinks: [],
       priority: 'medium',
     }]);
+  };
+
+  const applyParsedTasks = (parsed: ParsedTask[], mode: 'replace' | 'append') => {
+    const items: TaskItem[] = parsed.map(p => ({
+      id: crypto.randomUUID(),
+      title: p.title,
+      description: p.description,
+      estimatedTime: p.estimatedTime,
+      subjectId: p.subjectId,
+      topicId: p.topicId,
+      microTopicId: p.microTopicId,
+      referenceLinks: p.referenceLinks,
+      priority: p.priority,
+    }));
+    setTasks(prev => (mode === 'append' ? [...prev.filter(t => t.title.trim()), ...items] : items));
+    toast.success(`${items.length} task(s) loaded into the form`);
   };
 
   const addReferenceLink = (taskId: string, type: 'link' | 'image' | 'file') => {
