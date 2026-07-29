@@ -354,13 +354,15 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
   };
 
   const copyToWhatsApp = () => {
-    const scheduleText = generateScheduleText();
-    navigator.clipboard.writeText(scheduleText);
+    const text = targetStudentIds
+      .map(sid => generateScheduleText(students.find(s => s.id === sid)?.name || 'Student'))
+      .join('\n-------------------\n\n');
+    navigator.clipboard.writeText(text);
     toast.success('Schedule copied! Paste in WhatsApp');
   };
 
-  const generateScheduleText = () => {
-    let text = `${student?.name || 'Student'} — ${scheduleDate ? new Date(scheduleDate).toLocaleDateString() : ''}\n\n`;
+  const generateScheduleText = (studentName = student?.name || 'Student') => {
+    let text = `${studentName} — ${scheduleDate ? new Date(scheduleDate).toLocaleDateString('en-GB') : ''}\n\n`;
     const valid = tasks.filter(t => t.title.trim());
     valid.forEach((task, index) => {
       const subject = exam?.subjects.find(s => s.id === task.subjectId);
