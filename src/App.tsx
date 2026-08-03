@@ -15,6 +15,7 @@ import Settings from "./pages/Settings";
 import CalendarPage from "./pages/CalendarPage";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminExamConfig from "./pages/AdminExamConfig";
+import AdminPPMManagement from "./pages/AdminPPMManagement";
 import Auth from "./pages/Auth";
 import Messages from "./pages/Messages";
 import PMExamConfig from "./pages/PMExamConfig";
@@ -44,7 +45,7 @@ const App = () => (
             {/* Admin routes - separate portal */}
             <Route path="/admin" element={<AdminProtectedRoute><AdminDashboard /></AdminProtectedRoute>} />
             <Route path="/admin/exam-config" element={<AdminProtectedRoute><AdminExamConfig /></AdminProtectedRoute>} />
-            <Route path="/admin/ppm-overview" element={<AdminProtectedRoute><AdminDashboard /></AdminProtectedRoute>} />
+            <Route path="/admin/ppm-overview" element={<AdminProtectedRoute><AdminPPMManagement /></AdminProtectedRoute>} />
             <Route path="/admin/messages" element={<AdminProtectedRoute><AdminDashboard /></AdminProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
