@@ -23,6 +23,7 @@ import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
 import { useAppStore } from '@/stores/appStore';
 import { useAuth } from '@/hooks/useAuth';
+import { useOwnerId, useIsImpersonating } from '@/hooks/useOwnerId';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -34,6 +35,8 @@ import { formatDateDDMMYYYY, toISODateString } from '@/lib/dateUtils';
 export default function StudentPortal() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const ownerId = useOwnerId();
+  const isImpersonating = useIsImpersonating();
   const { 
     students, tasks, monitoringEntries, testResults, syllabusItems,
     updateTask, removeTask
@@ -50,13 +53,13 @@ export default function StudentPortal() {
   const [showHistory, setShowHistory] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
-    if (!user || !id) return;
+    if (!ownerId || !id) return;
     setLoading(true);
     try {
       const [studentsRes, tasksRes, monitoringRes] = await Promise.all([
-        supabase.from('students').select('*').eq('user_id', user.id),
-        supabase.from('tasks').select('*').eq('user_id', user.id),
-        supabase.from('monitoring_entries').select('*').eq('user_id', user.id).eq('student_id', id).order('entry_date', { ascending: false }),
+        supabase.from('students').select('*').eq('user_id', ownerId),
+        supabase.from('tasks').select('*').eq('user_id', ownerId),
+        supabase.from('monitoring_entries').select('*').eq('user_id', ownerId).eq('student_id', id).order('entry_date', { ascending: false }),
       ]);
 
       if (studentsRes.data) {

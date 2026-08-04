@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { useOwnerId } from '@/hooks/useOwnerId';
 import { supabase } from '@/integrations/supabase/client';
 import { useAppStore } from '@/stores/appStore';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ interface TaskItem {
 
 export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
   const { user } = useAuth();
+  const ownerId = useOwnerId();
   const { addTask, updateTask, students, exams } = useAppStore();
   const student = students.find(s => s.id === studentId);
   const studentExamIds = student?.examIds && student.examIds.length > 0
@@ -288,7 +290,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
               ? subjExamId
               : (target?.examId || targetExamIds[0] || null);
             rows.push({
-              user_id: user.id,
+              user_id: ownerId ?? user.id,
               student_id: sid,
               title: task.title,
               description: task.description || null,

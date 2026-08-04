@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { useOwnerId } from '@/hooks/useOwnerId';
 import { supabase } from '@/integrations/supabase/client';
 import { useAppStore } from '@/stores/appStore';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ type FormStep = 'overall' | 'individual';
 
 export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: MonitoringEntryFormProps) {
   const { user } = useAuth();
+  const ownerId = useOwnerId();
   const { tasks } = useAppStore();
   const studentTasks = tasks.filter((t) => t.studentId === studentId);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -123,7 +125,7 @@ export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: Monitor
         toast.success('Entry updated! Previous version saved in history.');
       } else {
         const { error } = await supabase.from('monitoring_entries').insert({
-          student_id: studentId, user_id: user.id, task_id: null,
+          student_id: studentId, user_id: ownerId ?? user.id, task_id: null,
           entry_date: entryDate, status: overallData.status,
           notes: overallData.notes, mood: overallData.mood || null,
           entry_time: entryTime || null,
@@ -156,7 +158,7 @@ export function MonitoringEntryForm({ studentId, onSuccess, editEntry }: Monitor
       const entries = Object.entries(taskEntries)
         .filter(([_, v]) => v.status || typeof v.percent === 'number' || v.notes)
         .map(([taskId, v]) => ({
-          student_id: studentId, user_id: user.id, task_id: taskId,
+          student_id: studentId, user_id: ownerId ?? user.id, task_id: taskId,
           entry_date: entryDate, status: v.status || 'on-track',
           notes: `${v.notes || ''}${typeof v.percent === 'number' ? `\n[Completion: ${v.percent}%]` : ''}`.trim(),
           mood: v.mood || null,
