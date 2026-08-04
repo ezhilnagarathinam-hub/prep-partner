@@ -426,6 +426,9 @@ export default function AdminPPMManagement() {
                   <Button size="sm" variant="outline" onClick={() => { setCredOpen(p); setCredName(p.full_name || ''); setCredDob(''); setCredPassword(''); }}>
                     <KeyRound className="mr-1 h-3.5 w-3.5" />Credentials
                   </Button>
+                  <Button size="sm" variant="outline" onClick={() => { setMailOpen(p); setMailTo(p.contact_email || ''); setMailPassword(''); }}>
+                    <Mail className="mr-1 h-3.5 w-3.5" />Email login
+                  </Button>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => handleExport(p)}>
                     <Download className="mr-1 h-3.5 w-3.5" />Data
                   </Button>
@@ -455,6 +458,10 @@ export default function AdminPPMManagement() {
             <div className="space-y-1.5">
               <Label>Phone</Label>
               <Input value={phone} onChange={e => setPhone(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Contact email (for sending the login)</Label>
+              <Input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="ramesh@gmail.com" />
             </div>
             {previewUsername && (
               <div className="rounded-md bg-muted p-3 text-sm">
@@ -489,11 +496,48 @@ export default function AdminPPMManagement() {
               <Label>Or set a custom password</Label>
               <Input value={credPassword} onChange={e => setCredPassword(e.target.value)} placeholder="Leave blank to use name@dob rule" />
             </div>
+            <div className="space-y-1.5">
+              <Label>Contact email</Label>
+              <Input type="email" value={credContact} onChange={e => setCredContact(e.target.value)} placeholder={credOpen?.contact_email || 'ramesh@gmail.com'} />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCredOpen(null)}>Cancel</Button>
             <Button onClick={handleUpdateCreds} disabled={busy}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!mailOpen} onOpenChange={(o) => !o && setMailOpen(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Email login credentials</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Send to</Label>
+              <Input type="email" value={mailTo} onChange={e => setMailTo(e.target.value)} placeholder="manager's personal email" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Password to include (optional — also resets it)</Label>
+              <Input value={mailPassword} onChange={e => setMailPassword(e.target.value)} placeholder="Leave blank to keep the current password" />
+            </div>
+            <div className="rounded-md bg-muted p-3 text-xs whitespace-pre-wrap font-mono">{mailBody}</div>
+          </div>
+          <DialogFooter className="flex-wrap gap-2">
+            <Button variant="outline" onClick={() => { navigator.clipboard.writeText(mailBody); toast.success('Message copied'); }}>
+              <Copy className="mr-1 h-3.5 w-3.5" />Copy
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                window.open(`mailto:${mailTo}?subject=${encodeURIComponent('Your EA Dreamss preparation manager login')}&body=${encodeURIComponent(mailBody)}`);
+              }}
+            >
+              <ExternalLink className="mr-1 h-3.5 w-3.5" />Open in mail app
+            </Button>
+            <Button onClick={handleSendCredentials} disabled={busy}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Mail className="mr-1 h-3.5 w-3.5" />Send email
             </Button>
           </DialogFooter>
         </DialogContent>
