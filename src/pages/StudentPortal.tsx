@@ -349,6 +349,11 @@ export default function StudentPortal() {
   return (
     <MainLayout>
       <div className="space-y-6">
+        {isImpersonating && (
+          <div className="rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 text-sm">
+            Admin view — you are working inside this student's prep manager account. Tasks and monitoring entries you add are saved to that manager's records.
+          </div>
+        )}
         {/* Header */}
         <div className="flex items-center gap-4">
           <Link to="/">
