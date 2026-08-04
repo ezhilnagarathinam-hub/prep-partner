@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Button } from '@/components/ui/button';
@@ -11,9 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { Users, UserPlus, Trash2, Download, KeyRound, ArrowLeftRight, Loader2, ArrowLeft } from 'lucide-react';
+import { Users, UserPlus, Trash2, Download, KeyRound, ArrowLeftRight, Loader2, ArrowLeft, Mail, Copy, ExternalLink } from 'lucide-react';
 
-interface PPM { id: string; email: string; full_name: string | null; studentCount: number }
+interface PPM { id: string; email: string; full_name: string | null; contact_email: string | null; studentCount: number }
 
 interface DetailData {
   profile: any;
@@ -41,6 +42,7 @@ function download(name: string, data: unknown) {
 }
 
 export default function AdminPPMManagement() {
+  const navigate = useNavigate();
   const [ppms, setPpms] = useState<PPM[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -49,11 +51,17 @@ export default function AdminPPMManagement() {
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [phone, setPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
 
   const [credOpen, setCredOpen] = useState<PPM | null>(null);
   const [credName, setCredName] = useState('');
   const [credDob, setCredDob] = useState('');
   const [credPassword, setCredPassword] = useState('');
+  const [credContact, setCredContact] = useState('');
+
+  const [mailOpen, setMailOpen] = useState<PPM | null>(null);
+  const [mailTo, setMailTo] = useState('');
+  const [mailPassword, setMailPassword] = useState('');
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailData | null>(null);
@@ -83,6 +91,7 @@ export default function AdminPPMManagement() {
         id: p.id,
         email: p.email,
         full_name: p.full_name,
+        contact_email: (p as any).contact_email ?? null,
         studentCount: (students || []).filter(s => s.user_id === p.id).length,
       })));
     } finally {
@@ -118,9 +127,12 @@ export default function AdminPPMManagement() {
     setBusy(true);
     try {
       const res = await call({ action: 'create_ppm', name, dob, phone });
+      if (contactEmail.trim()) {
+        await call({ action: 'set_contact_email', ppmId: res.id, contactEmail: contactEmail.trim() });
+      }
       toast.success(`Created ${res.email} — password: ${res.password}`, { duration: 10000 });
       setCreateOpen(false);
-      setName(''); setDob(''); setPhone('');
+      setName(''); setDob(''); setPhone(''); setContactEmail('');
       fetchPPMs();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
@@ -136,8 +148,38 @@ export default function AdminPPMManagement() {
         dob: credDob || undefined,
         password: credPassword || undefined,
       });
+      if (credContact.trim()) {
+        await call({ action: 'set_contact_email', ppmId: credOpen.id, contactEmail: credContact.trim() });
+      }
       toast.success(`Updated${res.email ? ` — ${res.email}` : ''}${res.password ? ` / ${res.password}` : ''}`, { duration: 10000 });
-      setCredOpen(null); setCredName(''); setCredDob(''); setCredPassword('');
+      setCredOpen(null); setCredName(''); setCredDob(''); setCredPassword(''); setCredContact('');
+      fetchPPMs();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+
+  const mailBody = useMemo(() => {
+    if (!mailOpen) return '';
+    return `Hello ${mailOpen.full_name || 'there'},\n\nYour EA Dreamss preparation manager account is ready.\n\nPortal: ${window.location.origin}/auth\nUsername: ${mailOpen.email}\nPassword: ${mailPassword || '(shared separately by your admin)'}\n\nPlease sign in and keep these details confidential. Contact your admin if you need the password reset.\n\n— EA Dreamss Admin Team`;
+  }, [mailOpen, mailPassword]);
+
+  const handleSendCredentials = async () => {
+    if (!mailOpen) return;
+    if (!mailTo.trim()) { toast.error('Enter the recipient email address'); return; }
+    setBusy(true);
+    try {
+      const res = await call({
+        action: 'send_credentials',
+        ppmId: mailOpen.id,
+        contactEmail: mailTo.trim(),
+        password: mailPassword || undefined,
+        portalUrl: `${window.location.origin}/auth`,
+      });
+      if (res.sent) {
+        toast.success(`Credentials emailed to ${res.to}`);
+        setMailOpen(null);
+      } else {
+        toast.error('Email sending is not configured yet — use "Open in mail app" or copy the message below.', { duration: 8000 });
+      }
       fetchPPMs();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
@@ -145,21 +187,36 @@ export default function AdminPPMManagement() {
   const handleExport = async (ppm: PPM) => {
     setBusy(true);
     try {
+      toast.info('Building the full report — this can take a few seconds');
       const res = await call({ action: 'export_ppm_data', ppmId: ppm.id });
       download(`ppm-${ppm.full_name || ppm.email}-data.json`, res.archive);
-      toast.success('Data downloaded');
+      toast.success('Full data report downloaded');
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
 
   const handleDelete = async (ppm: PPM) => {
-    if (!window.confirm(`Remove ${ppm.full_name || ppm.email}? All their data will be downloaded first, then their login is deleted permanently.`)) return;
-    if (ppm.studentCount > 0 && !window.confirm(`${ppm.studentCount} student(s) are still assigned. Delete anyway? Consider transferring them first.`)) return;
+    if (!window.confirm(`Step 1 of 2 — Remove ${ppm.full_name || ppm.email}? All their data will be downloaded first, then their login is deleted permanently.`)) return;
+    if (ppm.studentCount > 0 && !window.confirm(`${ppm.studentCount} student(s) are still assigned to this manager. Consider transferring them first. Continue?`)) return;
+    if (!window.confirm(`Step 2 of 2 — This cannot be undone. Confirm permanent removal of ${ppm.full_name || ppm.email}.`)) return;
     setBusy(true);
     try {
       const res = await call({ action: 'delete_ppm', ppmId: ppm.id, confirmed: true, force: true });
       download(`ppm-${ppm.full_name || ppm.email}-archive.json`, res.archive);
       toast.success('Manager removed and data archived');
       if (detailId === ppm.id) { setDetailId(null); setDetail(null); }
+      fetchPPMs();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+
+  const handleDeleteStudent = async (student: any) => {
+    if (!window.confirm(`Delete aspirant "${student.name}"? Their tasks, monitoring entries, reports and syllabus progress will be removed. A backup is downloaded first.`)) return;
+    if (!window.confirm(`This cannot be undone. Confirm deletion of "${student.name}".`)) return;
+    setBusy(true);
+    try {
+      const res = await call({ action: 'delete_student', studentId: student.id, confirmed: true });
+      download(`student-${student.name}-archive.json`, res.archive);
+      toast.success('Aspirant deleted and data archived');
+      if (detailId) loadDetail(detailId);
       fetchPPMs();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
@@ -261,11 +318,22 @@ export default function AdminPPMManagement() {
                               onCheckedChange={(c) => setSelectedStudents(prev => c ? [...prev, s.id] : prev.filter(i => i !== s.id))}
                             />
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium truncate">{s.name}</p>
+                              <button
+                                className="font-medium truncate text-left hover:text-primary hover:underline"
+                                onClick={() => navigate(`/admin/student/${s.id}`)}
+                              >
+                                {s.name}
+                              </button>
                               <p className="text-xs text-muted-foreground truncate">{s.email || s.phone || '-'} · enrolled {fmtDate(s.enrollment_date)}</p>
                             </div>
                             <Badge variant="outline">{st.done}/{st.total} tasks · {pct}%</Badge>
                             <Badge variant={s.status === 'active' ? 'default' : 'secondary'}>{s.status}</Badge>
+                            <Button size="sm" variant="secondary" onClick={() => navigate(`/admin/student/${s.id}`)}>
+                              <ExternalLink className="mr-1 h-3.5 w-3.5" />Open portal
+                            </Button>
+                            <Button size="sm" variant="destructive" disabled={busy} onClick={() => handleDeleteStudent(s)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
                         </Card>
                       );
@@ -358,6 +426,9 @@ export default function AdminPPMManagement() {
                   <Button size="sm" variant="outline" onClick={() => { setCredOpen(p); setCredName(p.full_name || ''); setCredDob(''); setCredPassword(''); }}>
                     <KeyRound className="mr-1 h-3.5 w-3.5" />Credentials
                   </Button>
+                  <Button size="sm" variant="outline" onClick={() => { setMailOpen(p); setMailTo(p.contact_email || ''); setMailPassword(''); }}>
+                    <Mail className="mr-1 h-3.5 w-3.5" />Email login
+                  </Button>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => handleExport(p)}>
                     <Download className="mr-1 h-3.5 w-3.5" />Data
                   </Button>
@@ -387,6 +458,10 @@ export default function AdminPPMManagement() {
             <div className="space-y-1.5">
               <Label>Phone</Label>
               <Input value={phone} onChange={e => setPhone(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Contact email (for sending the login)</Label>
+              <Input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="ramesh@gmail.com" />
             </div>
             {previewUsername && (
               <div className="rounded-md bg-muted p-3 text-sm">
@@ -421,11 +496,48 @@ export default function AdminPPMManagement() {
               <Label>Or set a custom password</Label>
               <Input value={credPassword} onChange={e => setCredPassword(e.target.value)} placeholder="Leave blank to use name@dob rule" />
             </div>
+            <div className="space-y-1.5">
+              <Label>Contact email</Label>
+              <Input type="email" value={credContact} onChange={e => setCredContact(e.target.value)} placeholder={credOpen?.contact_email || 'ramesh@gmail.com'} />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCredOpen(null)}>Cancel</Button>
             <Button onClick={handleUpdateCreds} disabled={busy}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!mailOpen} onOpenChange={(o) => !o && setMailOpen(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Email login credentials</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Send to</Label>
+              <Input type="email" value={mailTo} onChange={e => setMailTo(e.target.value)} placeholder="manager's personal email" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Password to include (optional — also resets it)</Label>
+              <Input value={mailPassword} onChange={e => setMailPassword(e.target.value)} placeholder="Leave blank to keep the current password" />
+            </div>
+            <div className="rounded-md bg-muted p-3 text-xs whitespace-pre-wrap font-mono">{mailBody}</div>
+          </div>
+          <DialogFooter className="flex-wrap gap-2">
+            <Button variant="outline" onClick={() => { navigator.clipboard.writeText(mailBody); toast.success('Message copied'); }}>
+              <Copy className="mr-1 h-3.5 w-3.5" />Copy
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                window.open(`mailto:${mailTo}?subject=${encodeURIComponent('Your EA Dreamss preparation manager login')}&body=${encodeURIComponent(mailBody)}`);
+              }}
+            >
+              <ExternalLink className="mr-1 h-3.5 w-3.5" />Open in mail app
+            </Button>
+            <Button onClick={handleSendCredentials} disabled={busy}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Mail className="mr-1 h-3.5 w-3.5" />Send email
             </Button>
           </DialogFooter>
         </DialogContent>
