@@ -111,7 +111,7 @@ export default function StudentPortal() {
     } finally {
       setLoading(false);
     }
-  }, [user, id]);
+  }, [ownerId, id]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
