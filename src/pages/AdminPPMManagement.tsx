@@ -318,11 +318,22 @@ export default function AdminPPMManagement() {
                               onCheckedChange={(c) => setSelectedStudents(prev => c ? [...prev, s.id] : prev.filter(i => i !== s.id))}
                             />
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium truncate">{s.name}</p>
+                              <button
+                                className="font-medium truncate text-left hover:text-primary hover:underline"
+                                onClick={() => navigate(`/admin/student/${s.id}`)}
+                              >
+                                {s.name}
+                              </button>
                               <p className="text-xs text-muted-foreground truncate">{s.email || s.phone || '-'} · enrolled {fmtDate(s.enrollment_date)}</p>
                             </div>
                             <Badge variant="outline">{st.done}/{st.total} tasks · {pct}%</Badge>
                             <Badge variant={s.status === 'active' ? 'default' : 'secondary'}>{s.status}</Badge>
+                            <Button size="sm" variant="secondary" onClick={() => navigate(`/admin/student/${s.id}`)}>
+                              <ExternalLink className="mr-1 h-3.5 w-3.5" />Open portal
+                            </Button>
+                            <Button size="sm" variant="destructive" disabled={busy} onClick={() => handleDeleteStudent(s)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
                         </Card>
                       );
