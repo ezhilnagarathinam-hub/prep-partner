@@ -16,6 +16,8 @@ import { StreakCalculator } from '@/components/student/StreakCalculator';
 import { MoodTracker } from '@/components/student/MoodTracker';
 import { TaskCompletionChart } from '@/components/student/TaskCompletionChart';
 import { SyllabusProgress } from '@/components/student/SyllabusProgress';
+import { StudentSyllabusPanel } from '@/components/student/StudentSyllabusPanel';
+import { StudentReportsPanel } from '@/components/student/StudentReportsPanel';
 import { ConsolidatedTaskCopy } from '@/components/dashboard/ConsolidatedTaskCopy';
 import { AutoScheduleDialog } from '@/components/student/AutoScheduleDialog';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
@@ -424,8 +426,22 @@ export default function StudentPortal() {
             <TabsTrigger value="pending">Pending Topics ({pendingTasks.length})</TabsTrigger>
             <TabsTrigger value="rescheduled">Rescheduled ({rescheduledTasks.length})</TabsTrigger>
             <TabsTrigger value="monitoring">Monitoring Log</TabsTrigger>
+            <TabsTrigger value="syllabus">Syllabus</TabsTrigger>
+            <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="details">Student Details</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="syllabus">
+            <StudentSyllabusPanel
+              studentId={student.id}
+              examIds={studentExamIds}
+              onExamsChange={setStudentExamIds}
+            />
+          </TabsContent>
+
+          <TabsContent value="reports">
+            <StudentReportsPanel studentId={student.id} studentName={student.name} />
+          </TabsContent>
 
           <TabsContent value="tasks" className="space-y-4">
             {/* Consolidated Task Copy */}
