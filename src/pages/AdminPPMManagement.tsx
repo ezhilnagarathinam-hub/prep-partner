@@ -13,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { Users, UserPlus, Trash2, Download, KeyRound, ArrowLeftRight, Loader2, ArrowLeft, Mail, Copy, ExternalLink } from 'lucide-react';
+import { DataExportDialog } from '@/components/admin/DataExportDialog';
 
 interface PPM { id: string; email: string; full_name: string | null; contact_email: string | null; studentCount: number }
 
@@ -184,13 +185,15 @@ export default function AdminPPMManagement() {
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
 
+  const [exportPpm, setExportPpm] = useState<PPM | null>(null);
+  const [exportStudents, setExportStudents] = useState<{ id: string; name: string }[]>([]);
+
   const handleExport = async (ppm: PPM) => {
     setBusy(true);
     try {
-      toast.info('Building the full report — this can take a few seconds');
-      const res = await call({ action: 'export_ppm_data', ppmId: ppm.id });
-      download(`ppm-${ppm.full_name || ppm.email}-data.json`, res.archive);
-      toast.success('Full data report downloaded');
+      const { data } = await supabase.from('students').select('id,name').eq('user_id', ppm.id).order('name');
+      setExportStudents((data || []) as { id: string; name: string }[]);
+      setExportPpm(ppm);
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
 
@@ -542,6 +545,19 @@ export default function AdminPPMManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {exportPpm && (
+        <DataExportDialog
+          open={!!exportPpm}
+          onOpenChange={(v) => { if (!v) setExportPpm(null); }}
+          managerName={exportPpm.full_name || exportPpm.email}
+          students={exportStudents}
+          fetchArchive={async (includeAi) => {
+            const res = await call({ action: 'export_ppm_data', ppmId: exportPpm.id, includeAi });
+            return res.archive;
+          }}
+        />
+      )}
     </AdminLayout>
   );
 }

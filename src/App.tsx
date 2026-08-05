@@ -17,6 +17,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminExamConfig from "./pages/AdminExamConfig";
 import AdminPPMManagement from "./pages/AdminPPMManagement";
 import AdminStudentView from "./pages/AdminStudentView";
+import AdminMessages from "./pages/AdminMessages";
 import Auth from "./pages/Auth";
 import Messages from "./pages/Messages";
 import PMExamConfig from "./pages/PMExamConfig";
@@ -48,7 +49,7 @@ const App = () => (
             <Route path="/admin/exam-config" element={<AdminProtectedRoute><AdminExamConfig /></AdminProtectedRoute>} />
             <Route path="/admin/ppm-overview" element={<AdminProtectedRoute><AdminPPMManagement /></AdminProtectedRoute>} />
             <Route path="/admin/student/:id" element={<AdminProtectedRoute><AdminStudentView /></AdminProtectedRoute>} />
-            <Route path="/admin/messages" element={<AdminProtectedRoute><AdminDashboard /></AdminProtectedRoute>} />
+            <Route path="/admin/messages" element={<AdminProtectedRoute><AdminMessages /></AdminProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

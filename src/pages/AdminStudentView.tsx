@@ -30,7 +30,7 @@ export default function AdminStudentView() {
   }
 
   return (
-    <OwnerProvider ownerId={ownerId}>
+    <OwnerProvider ownerId={ownerId} studentScopeId={id}>
       <StudentPortal />
     </OwnerProvider>
   );
