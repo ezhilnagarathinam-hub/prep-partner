@@ -53,6 +53,7 @@ export default function StudentPortal() {
   const [loading, setLoading] = useState(true);
   const [monitoringFilterDate, setMonitoringFilterDate] = useState<Date | undefined>();
   const [showHistory, setShowHistory] = useState<string | null>(null);
+  const [studentExamIds, setStudentExamIds] = useState<string[]>([]);
 
   const fetchData = useCallback(async () => {
     if (!ownerId || !id) return;
@@ -65,6 +66,10 @@ export default function StudentPortal() {
       ]);
 
       if (studentsRes.data) {
+        const current = (studentsRes.data as any[]).find((s: any) => s.id === id);
+        setStudentExamIds(
+          (Array.isArray(current?.exam_ids) ? current.exam_ids : []) as string[],
+        );
         const mapped = (studentsRes.data as any[]).map((s: any) => ({
           id: s.id, name: s.name, email: s.email || '', phone: s.phone || '',
           enrollmentDate: s.enrollment_date, status: s.status as any,
