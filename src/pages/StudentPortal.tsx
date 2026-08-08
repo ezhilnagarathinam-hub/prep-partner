@@ -21,6 +21,7 @@ import { StudentReportsPanel } from '@/components/student/StudentReportsPanel';
 import { ConsolidatedTaskCopy } from '@/components/dashboard/ConsolidatedTaskCopy';
 import { AutoScheduleDialog } from '@/components/student/AutoScheduleDialog';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
+import { ManualTestScoresPanel, ManualTestScore } from '@/components/student/ManualTestScoresPanel';
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
 import { useAppStore } from '@/stores/appStore';
@@ -54,6 +55,7 @@ export default function StudentPortal() {
   const [monitoringFilterDate, setMonitoringFilterDate] = useState<Date | undefined>();
   const [showHistory, setShowHistory] = useState<string | null>(null);
   const [studentExamIds, setStudentExamIds] = useState<string[]>([]);
+  const [manualScores, setManualScores] = useState<ManualTestScore[]>([]);
 
   const fetchData = useCallback(async () => {
     if (!ownerId || !id) return;
@@ -362,22 +364,24 @@ export default function StudentPortal() {
           </div>
         )}
         {/* Header */}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3">
           <Link to="/">
             <Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 font-display text-xl font-bold text-primary">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-display text-xl font-bold text-primary">
                 {student.name.charAt(0).toUpperCase()}
               </div>
-              <div>
-                <h1 className="font-display text-2xl font-bold text-foreground">{student.name}</h1>
-                <p className="text-sm text-muted-foreground">{student.email}</p>
+              <div className="min-w-0">
+                <h1 className="font-display text-xl font-bold text-foreground sm:text-2xl truncate">{student.name}</h1>
+                <p className="text-sm text-muted-foreground truncate">{student.email}</p>
               </div>
             </div>
           </div>
-          <div className="flex gap-2">
+          </div>
+          <div className="flex flex-wrap gap-2 sm:ml-auto">
             <AutoScheduleDialog studentId={student.id} studentName={student.name} onCreated={fetchData} />
             <Dialog open={isMonitoringDialogOpen} onOpenChange={(open) => { setIsMonitoringDialogOpen(open); if (!open) setEditingMonitoringEntry(null); }}>
               <DialogTrigger asChild>
@@ -415,26 +419,31 @@ export default function StudentPortal() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StreakCalculator entries={studentMonitoring} />
           <TaskCompletionChart tasks={studentTasks} />
           <MoodTracker entries={studentMonitoring} />
-          <TestMarksChart results={studentTests} />
+          <TestMarksChart results={combinedTestResults} />
         </div>
 
         <SyllabusProgress items={studentSyllabus} />
 
         {/* Tabs */}
         <Tabs defaultValue="tasks" className="space-y-4">
-          <TabsList className="bg-muted/50">
+          <TabsList className="w-full bg-muted/50">
             <TabsTrigger value="tasks">Tasks & Timeline</TabsTrigger>
             <TabsTrigger value="pending">Pending Topics ({pendingTasks.length})</TabsTrigger>
             <TabsTrigger value="rescheduled">Rescheduled ({rescheduledTasks.length})</TabsTrigger>
             <TabsTrigger value="monitoring">Monitoring Log</TabsTrigger>
             <TabsTrigger value="syllabus">Syllabus</TabsTrigger>
+            <TabsTrigger value="tests">Test Scores</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="details">Student Details</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="tests">
+            <ManualTestScoresPanel studentId={student.id} onChange={setManualScores} />
+          </TabsContent>
 
           <TabsContent value="syllabus">
             <StudentSyllabusPanel
