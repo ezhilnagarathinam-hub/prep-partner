@@ -13,13 +13,12 @@ const navigation = [
   { name: 'Messages', href: '/admin/messages', icon: MessageSquare },
 ];
 
-export function AdminSidebar() {
+export function AdminSidebarContent({ onNavigate }: { onNavigate?: () => void } = {}) {
   const location = useLocation();
   const { user, signOut } = useAuth();
 
   return (
-    <aside className="fixed left-0 top-0 z-40 h-screen w-64 bg-sidebar border-r border-sidebar-border">
-      <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-sidebar">
         <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-6">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10">
             <Shield className="h-6 w-6 text-destructive" />
@@ -34,7 +33,7 @@ export function AdminSidebar() {
           {navigation.map((item) => {
             const isActive = location.pathname === item.href;
             return (
-              <Link key={item.name} to={item.href}
+              <Link key={item.name} to={item.href} onClick={onNavigate}
                 className={cn(
                   'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',
                   isActive ? 'bg-sidebar-accent text-sidebar-primary shadow-sm' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
@@ -57,7 +56,14 @@ export function AdminSidebar() {
             <LogOut className="mr-2 h-4 w-4" />Sign Out
           </Button>
         </div>
-      </div>
+    </div>
+  );
+}
+
+export function AdminSidebar() {
+  return (
+    <aside className="fixed left-0 top-0 z-40 hidden h-screen w-64 border-r border-sidebar-border bg-sidebar md:block">
+      <AdminSidebarContent />
     </aside>
   );
 }
