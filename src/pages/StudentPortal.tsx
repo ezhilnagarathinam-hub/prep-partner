@@ -128,6 +128,17 @@ export default function StudentPortal() {
   const studentTasks = tasks.filter((t) => t.studentId === id);
   const studentMonitoring = monitoringEntries.filter((e) => e.studentId === id);
   const studentTests = testResults.filter((t) => t.studentId === id);
+  const combinedTestResults = [
+    ...studentTests,
+    ...manualScores.map((m) => ({
+      id: m.id,
+      studentId: id as string,
+      subject: m.test_name,
+      score: Number(m.score),
+      maxScore: Number(m.max_score),
+      date: m.test_date,
+    })),
+  ];
   const studentSyllabus = syllabusItems.filter((s) => s.studentId === id);
 
   const pendingTasks = studentTasks.filter(t => t.status === 'pending' || t.status === 'in-progress');
