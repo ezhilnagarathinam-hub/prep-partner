@@ -93,7 +93,7 @@ export default function Students() {
         </div>
 
         {/* Table */}
-        <div className="rounded-xl border border-border bg-card">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
