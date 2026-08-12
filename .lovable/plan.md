@@ -1,76 +1,48 @@
+# Plan: WhatsApp two-way chat inside each student portal
 
-# Plan: Syllabus paste parsing, PM exam-config approval, report retention, multi-party chat
+Uses the official **WhatsApp Cloud API** (Meta). This is the only way to both send and receive real WhatsApp messages inside the app — WhatsApp Web cannot be embedded in a page.
 
-## 1. AI Parsing — paste text option
+## What you get
 
-In `SyllabusPDFParser.tsx`:
-- Add tabs: **PDF Upload** | **Paste Text**.
-- Paste mode: a `Textarea` for raw syllabus text + same "Parse with AI" button.
-- Edge function `parse-syllabus-pdf` extended to also accept `{ rawText }`. When `rawText` is present, skip storage upload and feed the text directly to Gemini with the same JSON-tree prompt.
+- A new **WhatsApp** tab in each student's portal showing the full conversation with that student's phone number (incoming + outgoing), newest at the bottom, in a chat bubble layout.
+- Send box: text now; images/files can follow later.
+- One-click "Send today's task plan" that pushes the existing consolidated task text into the chat.
+- Incoming replies arrive live (realtime) without refreshing.
+- Full history stored in the database, visible to the assigned prep manager and to admin.
 
-## 2. PM Exam Config with Admin Approval Workflow
+## What you need to supply (one-time)
 
-**New table `exam_config_proposals`** (jsonb proposal + status):
-- `id, proposed_by (uuid), exam_data (jsonb), status ('pending'|'approved'|'rejected'), admin_note, created_at, reviewed_at, reviewed_by`.
-- RLS: PMs can insert + view own proposals; admins can view/update all.
+1. A Meta Business account with WhatsApp Business Platform enabled.
+2. A WhatsApp sender phone number → gives a **Phone Number ID**.
+3. A permanent **Access Token** (System User token).
+4. I'll generate a **Verify Token** for the webhook and give you the webhook URL to paste into the Meta app config.
 
-**PM side** — Settings → Exam Configuration:
-- New page `PMExamConfig.tsx` (route `/settings/exam-config`) reuses the same tree editor used by Admin.
-- Shows the **current approved admin config** (read-only baseline from `exam_config`).
-- PM can click "Propose Changes" → fork to an editable copy → "Submit for Approval".
-- Their pending proposal shows a yellow **"Approval Waiting"** banner; rejected shows the admin note.
-- Once approved, admin's `exam_config` is updated and PM view reflects it.
+Important WhatsApp rule: you can only send free-form messages within 24 hours of the student's last message. Outside that window, only pre-approved template messages send. The UI will show a "24h window closed" notice and let you send an approved template instead.
 
-**Admin side** — new tab in `AdminExamConfig.tsx`:
-- "Pending Approvals" listing all `exam_config_proposals` with status `pending`.
-- Each entry: diff/preview, Approve / Reject (+ note).
-- Approve → merges proposal into `exam_config.exam_data` and marks proposal `approved`.
+## Build steps
 
-## 3. Mirror Admin Exam Config in every PM's Settings
+**Database**
+- `whatsapp_messages` table: `id, student_id, user_id (owning PM), wa_message_id, direction ('in'|'out'), from_number, to_number, body, media_path, media_type, status ('sent'|'delivered'|'read'|'failed'), error_text, sent_at, created_at`.
+- RLS: the student's owning PM (via `students.user_id`) and admins can read; PMs insert only for their own students. GRANTs for `authenticated` + `service_role`.
+- Add to realtime publication so new inbound messages appear instantly.
+- Add `whatsapp_number` to `students` (defaults to existing `phone`, normalized to E.164).
 
-The PM Settings → Exam Configuration page reads the global `exam_config` row (already shared) so any admin change is immediately visible to every PM. No duplication needed — just surface it in `Settings.tsx` with a link/tab.
+**Edge functions**
+- `whatsapp-send` (JWT-validated): validates body with Zod, checks the caller owns the student, calls the Cloud API `/messages` endpoint, stores the outgoing row.
+- `whatsapp-webhook` (public, no JWT): handles Meta's `GET` verification challenge, verifies the `X-Hub-Signature-256` on `POST`, stores inbound messages matched to the student by phone number, and updates delivery statuses.
 
-## 4. Reports — prevent deletion, date-wise expand/collapse history
+**Frontend**
+- `src/components/student/WhatsAppPanel.tsx` — thread view, send box, 24h-window banner, "Send task plan" button, realtime subscription.
+- `src/pages/StudentPortal.tsx` — new `WhatsApp` tab next to Monitoring.
+- Reuses the existing chat bubble styling from `ChatPanel.tsx` for visual consistency; dd/mm/yyyy timestamps.
 
-- Remove all `delete` buttons/handlers for reports in `Reports.tsx`.
-- DB: drop the "Users can delete own reports" RLS policy (migration).
-- Group reports per student → collapsible card per student → inside, list every historical report by `generated_at DESC` with expand/contract (Accordion) showing AI analysis + PPM review (read-only for old, edit only for current draft).
+**Secrets to add:** `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`.
 
-## 5. PM ↔ Admin / PM ↔ PM chat with history
+## Order of work
 
-**New table `chat_messages`**:
-- `id, sender_id, recipient_id, message, created_at, is_read`.
-- RLS: sender or recipient can select; sender inserts; recipient can update `is_read`.
+1. Migration + realtime.
+2. Both edge functions.
+3. WhatsApp tab UI.
+4. I give you the webhook URL + verify token to paste in Meta; then we test a live send/receive.
 
-**UI** in `Messages.tsx`:
-- Left sidebar: contact list = Admin + all other PMs (queried from `profiles` joined with `user_roles`).
-- Right pane: threaded chat with selected contact, ordered by `created_at`, infinite history retained.
-- Realtime subscription on `chat_messages` filtered by `recipient_id=eq.{me}` OR `sender_id=eq.{me}`.
-- Unread badge in sidebar + `NotificationBell`.
-
-Admin's existing `admin_messages` flow stays for announcements; new `chat_messages` table handles direct 2-way history.
-
-## Files
-
-**Created**
-- `src/pages/PMExamConfig.tsx`
-- `src/components/admin/ExamConfigApprovals.tsx`
-- `supabase/migrations/<ts>_exam_proposals_chat_reports.sql`
-
-**Edited**
-- `src/components/admin/SyllabusPDFParser.tsx` (paste tab)
-- `supabase/functions/parse-syllabus-pdf/index.ts` (accept rawText)
-- `src/pages/AdminExamConfig.tsx` (approvals tab)
-- `src/pages/Settings.tsx` (link to PM Exam Config)
-- `src/App.tsx` (new route)
-- `src/pages/Reports.tsx` (no delete, accordion history)
-- `src/pages/Messages.tsx` (direct chat threads)
-- `src/components/layout/Sidebar.tsx` (Settings sub-link if needed)
-
-## Technical notes
-
-- Approval merge strategy: full replace of `exam_config.exam_data` with proposal's tree on approve (admin can re-edit anytime). Simpler than per-node diff and matches existing "exam_data jsonb" shape.
-- Chat realtime: `ALTER PUBLICATION supabase_realtime ADD TABLE public.chat_messages`.
-- Reports deletion: also delete RLS policy AND remove client-side `.delete()` calls to avoid UI errors.
-
-Approve to proceed, or tell me to drop/adjust any item.
+If you don't have the Meta credentials yet, I can build everything and it will sit inert until the secrets are added.
