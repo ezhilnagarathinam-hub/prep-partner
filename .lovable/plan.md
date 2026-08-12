@@ -1,48 +1,41 @@
-# Plan: WhatsApp two-way chat inside each student portal
-
-Uses the official **WhatsApp Cloud API** (Meta). This is the only way to both send and receive real WhatsApp messages inside the app — WhatsApp Web cannot be embedded in a page.
+# Plan: WhatsApp panel with local send history
 
 ## What you get
 
-- A new **WhatsApp** tab in each student's portal showing the full conversation with that student's phone number (incoming + outgoing), newest at the bottom, in a chat bubble layout.
-- Send box: text now; images/files can follow later.
-- One-click "Send today's task plan" that pushes the existing consolidated task text into the chat.
-- Incoming replies arrive live (realtime) without refreshing.
-- Full history stored in the database, visible to the assigned prep manager and to admin.
+A new **WhatsApp** tab in each student portal that:
+- Shows the student's WhatsApp number (defaults to their saved phone, editable per send).
+- Lets you pick what to send: a specific task, the day's task plan, a monitoring update, or free text.
+- Opens WhatsApp (wa.me deep link) pre-filled with that message.
+- Records the send locally so the portal keeps a dated history of everything sent.
 
-## What you need to supply (one-time)
+No Meta API, no tokens — outgoing deep links only. Replies from the student are not visible.
 
-1. A Meta Business account with WhatsApp Business Platform enabled.
-2. A WhatsApp sender phone number → gives a **Phone Number ID**.
-3. A permanent **Access Token** (System User token).
-4. I'll generate a **Verify Token** for the webhook and give you the webhook URL to paste into the Meta app config.
+## Message builders
 
-Important WhatsApp rule: you can only send free-form messages within 24 hours of the student's last message. Outside that window, only pre-approved template messages send. The UI will show a "24h window closed" notice and let you send an approved template instead.
+- **Task**: student name, task title, description, deadline, priority, and reference links.
+- **Day plan**: all tasks scheduled for a chosen date, numbered "Task 1 ...", references listed at the end (same format as the existing consolidated copy).
+- **Monitoring**: a chosen monitoring entry's status, note and mood.
+- **Custom**: free text.
 
-## Build steps
+Every builder fills one editable textarea before sending, so you can tweak wording.
 
-**Database**
-- `whatsapp_messages` table: `id, student_id, user_id (owning PM), wa_message_id, direction ('in'|'out'), from_number, to_number, body, media_path, media_type, status ('sent'|'delivered'|'read'|'failed'), error_text, sent_at, created_at`.
-- RLS: the student's owning PM (via `students.user_id`) and admins can read; PMs insert only for their own students. GRANTs for `authenticated` + `service_role`.
-- Add to realtime publication so new inbound messages appear instantly.
-- Add `whatsapp_number` to `students` (defaults to existing `phone`, normalized to E.164).
+## Send history
 
-**Edge functions**
-- `whatsapp-send` (JWT-validated): validates body with Zod, checks the caller owns the student, calls the Cloud API `/messages` endpoint, stores the outgoing row.
-- `whatsapp-webhook` (public, no JWT): handles Meta's `GET` verification challenge, verifies the `X-Hub-Signature-256` on `POST`, stores inbound messages matched to the student by phone number, and updates delivery statuses.
+Below the composer: a dated list (dd/mm/yyyy hh:mm) of every send with recipient number, message type, message preview (expandable) and the task/entry it came from. Newest first. A record is created the moment the WhatsApp link is opened.
 
-**Frontend**
-- `src/components/student/WhatsAppPanel.tsx` — thread view, send box, 24h-window banner, "Send task plan" button, realtime subscription.
-- `src/pages/StudentPortal.tsx` — new `WhatsApp` tab next to Monitoring.
-- Reuses the existing chat bubble styling from `ChatPanel.tsx` for visual consistency; dd/mm/yyyy timestamps.
+## Technical details
 
-**Secrets to add:** `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`.
+**New table `whatsapp_send_log`**
+- `id`, `user_id`, `student_id`, `recipient_number`, `message`, `message_type` ('task' | 'day_plan' | 'monitoring' | 'custom'), `source_id` (nullable task/entry id), `sent_at`, `created_at`.
+- GRANTs for `authenticated` and `service_role`; RLS scoped to `user_id = auth.uid()`, plus admin access via `has_role`.
 
-## Order of work
+**New file `src/components/student/WhatsAppPanel.tsx`**
+- Props: `studentId`. Reads student, tasks and monitoring entries from the existing store/hooks.
+- Uses `useOwnerId()` so admin drill-down attributes writes to the owning prep manager.
+- Number normalisation: strip spaces/dashes, default country code +91 when missing; link `https://wa.me/<digits>?text=<encoded>` opened with `window.open(url, '_blank')`.
+- Insert the log row first, then open the link; toast on failure.
 
-1. Migration + realtime.
-2. Both edge functions.
-3. WhatsApp tab UI.
-4. I give you the webhook URL + verify token to paste in Meta; then we test a live send/receive.
+**Edited `src/pages/StudentPortal.tsx`**
+- Add a `whatsapp` tab trigger next to the existing tabs and a matching tab panel rendering the component.
 
-If you don't have the Meta credentials yet, I can build everything and it will sit inert until the secrets are added.
+Dates render dd/mm/yyyy throughout, per the project convention.
