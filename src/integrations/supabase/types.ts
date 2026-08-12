@@ -1163,6 +1163,50 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_send_log: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          message_type: string
+          recipient_number: string
+          sent_at: string
+          source_id: string | null
+          student_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          message_type?: string
+          recipient_number: string
+          sent_at?: string
+          source_id?: string | null
+          student_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          message_type?: string
+          recipient_number?: string
+          sent_at?: string
+          source_id?: string | null
+          student_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_send_log_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
