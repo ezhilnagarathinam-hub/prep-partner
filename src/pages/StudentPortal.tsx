@@ -22,6 +22,8 @@ import { ConsolidatedTaskCopy } from '@/components/dashboard/ConsolidatedTaskCop
 import { AutoScheduleDialog } from '@/components/student/AutoScheduleDialog';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
 import { ManualTestScoresPanel, ManualTestScore } from '@/components/student/ManualTestScoresPanel';
+import { WhatsAppPanel } from '@/components/student/WhatsAppPanel';
+
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
 import { useAppStore } from '@/stores/appStore';
@@ -449,12 +451,18 @@ export default function StudentPortal() {
             <TabsTrigger value="syllabus">Syllabus</TabsTrigger>
             <TabsTrigger value="tests">Test Scores</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
+            <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
             <TabsTrigger value="details">Student Details</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="whatsapp">
+            <WhatsAppPanel studentId={student.id} />
+          </TabsContent>
 
           <TabsContent value="tests">
             <ManualTestScoresPanel studentId={student.id} onChange={setManualScores} />
           </TabsContent>
+
 
           <TabsContent value="syllabus">
             <StudentSyllabusPanel
