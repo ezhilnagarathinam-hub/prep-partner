@@ -449,12 +449,18 @@ export default function StudentPortal() {
             <TabsTrigger value="syllabus">Syllabus</TabsTrigger>
             <TabsTrigger value="tests">Test Scores</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
+            <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
             <TabsTrigger value="details">Student Details</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="whatsapp">
+            <WhatsAppPanel studentId={student.id} />
+          </TabsContent>
 
           <TabsContent value="tests">
             <ManualTestScoresPanel studentId={student.id} onChange={setManualScores} />
           </TabsContent>
+
 
           <TabsContent value="syllabus">
             <StudentSyllabusPanel
