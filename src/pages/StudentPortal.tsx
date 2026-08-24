@@ -22,6 +22,8 @@ import { ConsolidatedTaskCopy } from '@/components/dashboard/ConsolidatedTaskCop
 import { AutoScheduleDialog } from '@/components/student/AutoScheduleDialog';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
 import { ManualTestScoresPanel, ManualTestScore } from '@/components/student/ManualTestScoresPanel';
+import { WhatsAppPanel } from '@/components/student/WhatsAppPanel';
+
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
 import { useAppStore } from '@/stores/appStore';
