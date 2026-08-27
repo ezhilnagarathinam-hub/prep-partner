@@ -6,6 +6,7 @@ import {
   CalendarIcon, History
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { StandaloneLayout } from '@/components/layout/StandaloneLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -42,6 +43,7 @@ export default function StudentPortal() {
   const { user } = useAuth();
   const ownerId = useOwnerId();
   const isImpersonating = useIsImpersonating();
+  const Shell = isImpersonating ? StandaloneLayout : MainLayout;
   const { 
     students, tasks, monitoringEntries, testResults, syllabusItems,
     updateTask, removeTask
@@ -173,22 +175,22 @@ export default function StudentPortal() {
 
   if (loading) {
     return (
-      <MainLayout>
+      <Shell>
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-      </MainLayout>
+      </Shell>
     );
   }
 
   if (!student) {
     return (
-      <MainLayout>
+      <Shell>
         <div className="flex flex-col items-center justify-center py-20">
           <h2 className="text-xl font-semibold">Student not found</h2>
           <Link to="/" className="mt-4 text-primary hover:underline">Return to Dashboard</Link>
         </div>
-      </MainLayout>
+      </Shell>
     );
   }
 
@@ -369,19 +371,21 @@ export default function StudentPortal() {
   );
 
   return (
-    <MainLayout>
+    <Shell>
       <div className="space-y-6">
         {isImpersonating && (
           <div className="rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 text-sm">
-            Admin view — you are working inside this student's prep manager account. Tasks and monitoring entries you add are saved to that manager's records.
+            Admin view — this student's portal only. Tasks and monitoring entries you add are saved to their prep manager's records.
           </div>
         )}
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-          <Link to="/">
-            <Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button>
-          </Link>
+          {!isImpersonating && (
+            <Link to="/">
+              <Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button>
+            </Link>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-display text-xl font-bold text-primary">
@@ -698,6 +702,6 @@ export default function StudentPortal() {
           </TabsContent>
         </Tabs>
       </div>
-    </MainLayout>
+    </Shell>
   );
 }
