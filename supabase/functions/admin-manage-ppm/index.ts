@@ -375,6 +375,68 @@ Deno.serve(async (req) => {
       return json({ success: true, sent, sendError, to, subject, text })
     }
 
+    if (action === 'list_exam_editors') {
+      const { data: roles } = await admin.from('user_roles').select('user_id').eq('role', 'exam_editor')
+      const ids = (roles ?? []).map((r: any) => r.user_id)
+      if (!ids.length) return json({ success: true, editors: [] })
+      const { data: profiles } = await admin.from('profiles').select('id,email,full_name,contact_email,created_at').in('id', ids)
+      return json({ success: true, editors: profiles ?? [] })
+    }
+
+    if (action === 'create_exam_editor') {
+      const { name, email, password } = body
+      if (!name || !email || !password) return json({ error: 'Name, email and password are required' }, 400)
+      if (String(password).length < 6) return json({ error: 'Password must be at least 6 characters' }, 400)
+      const { data, error } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: name },
+      })
+      if (error) return json({ error: error.message }, 400)
+      const uid = data.user.id
+      await admin.from('profiles').upsert({ id: uid, email, full_name: name })
+      await admin.from('user_roles').delete().eq('user_id', uid).eq('role', 'preparation_manager')
+      await admin.from('user_roles').upsert({ user_id: uid, role: 'exam_editor' }, { onConflict: 'user_id,role' })
+      return json({ success: true, id: uid, email, password })
+    }
+
+    if (action === 'grant_exam_editor' || action === 'revoke_exam_editor') {
+      const { userId } = body
+      if (!userId) return json({ error: 'userId required' }, 400)
+      if (action === 'grant_exam_editor') {
+        const { error } = await admin.from('user_roles').upsert({ user_id: userId, role: 'exam_editor' }, { onConflict: 'user_id,role' })
+        if (error) return json({ error: error.message }, 400)
+      } else {
+        const { error } = await admin.from('user_roles').delete().eq('user_id', userId).eq('role', 'exam_editor')
+        if (error) return json({ error: error.message }, 400)
+      }
+      return json({ success: true })
+    }
+
+    if (action === 'update_exam_editor') {
+      const { userId, name, password } = body
+      if (!userId) return json({ error: 'userId required' }, 400)
+      const payload: Record<string, unknown> = {}
+      if (password) payload.password = password
+      if (name) payload.user_metadata = { full_name: name }
+      if (Object.keys(payload).length) {
+        const { error } = await admin.auth.admin.updateUserById(userId, payload)
+        if (error) return json({ error: error.message }, 400)
+      }
+      if (name) await admin.from('profiles').update({ full_name: name }).eq('id', userId)
+      return json({ success: true })
+    }
+
+    if (action === 'delete_exam_editor') {
+      const { userId } = body
+      if (!userId) return json({ error: 'userId required' }, 400)
+      await admin.from('user_roles').delete().eq('user_id', userId).eq('role', 'exam_editor')
+      const { error } = await admin.auth.admin.deleteUser(userId)
+      if (error) return json({ error: error.message }, 400)
+      return json({ success: true })
+    }
+
     return json({ error: 'Unknown action' }, 400)
   } catch (e) {
     return json({ error: (e as Error).message }, 500)
