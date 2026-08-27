@@ -1221,7 +1221,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "preparation_manager"
+      app_role: "admin" | "preparation_manager" | "exam_editor"
       approval_status: "pending" | "approved" | "rejected"
       question_type: "mcq" | "descriptive"
       test_mode: "prelims" | "mains"
@@ -1352,7 +1352,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "preparation_manager"],
+      app_role: ["admin", "preparation_manager", "exam_editor"],
       approval_status: ["pending", "approved", "rejected"],
       question_type: ["mcq", "descriptive"],
       test_mode: ["prelims", "mains"],
