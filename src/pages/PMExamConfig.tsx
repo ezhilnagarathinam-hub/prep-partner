@@ -60,6 +60,14 @@ export default function PMExamConfig() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
+  useEffect(() => {
+    const channel = supabase
+      .channel(`pm-shared-exam-config-${user?.id || 'guest'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_config' }, fetchAll)
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [fetchAll, user?.id]);
+
   const exams = draft ?? approved;
   const editing = draft !== null;
   const pending = proposals.find(p => p.status === 'pending');
