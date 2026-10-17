@@ -1,0 +1,4 @@
+# Project architecture rules
+
+- Store the approved exam configuration as one shared record and route admin and approval writes through the common persistence helper; this prevents divergent configurations across prep managers.
+- Calculate syllabus completion from exam-config-linked tasks plus saved manual progress; this keeps completion percentages aligned with the student's assigned syllabus.
