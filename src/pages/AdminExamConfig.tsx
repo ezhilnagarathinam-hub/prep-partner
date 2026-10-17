@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Plus, Trash2, BookOpen, GraduationCap, Loader2, Save, Settings2, Link as LinkIcon, X, ChevronDown } from 'lucide-react';
 import { SyllabusPDFParser } from '@/components/admin/SyllabusPDFParser';
 import { ExamConfigApprovals } from '@/components/admin/ExamConfigApprovals';
+import { persistExamConfig } from '@/lib/examConfigSync';
 
 interface RefLink { url: string; label: string; type: 'link' | 'image' | 'file'; }
 interface MicroTopic { id: string; name: string; topicId: string; estimatedTime?: number; description?: string; referenceLinks?: RefLink[]; }
@@ -35,7 +36,8 @@ export default function AdminExamConfig() {
 
   const fetchConfig = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from('exam_config').select('*').order('created_at', { ascending: false }).limit(1);
+    const { data, error } = await supabase.from('exam_config').select('*').order('updated_at', { ascending: false }).limit(1);
+    if (error) toast.error(error.message || 'Could not load exam configuration');
     if (data && data.length > 0) {
       setExams((data[0] as any).exam_data || []);
     }
@@ -44,16 +46,20 @@ export default function AdminExamConfig() {
 
   useEffect(() => { fetchConfig(); }, [fetchConfig]);
 
+  useEffect(() => {
+    const channel = supabase
+      .channel('admin-shared-exam-config')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_config' }, fetchConfig)
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [fetchConfig]);
+
   const saveConfig = async () => {
     if (!user) return;
     setSaving(true);
     try {
-      const { data: existing } = await supabase.from('exam_config').select('id').limit(1);
-      if (existing && existing.length > 0) {
-        await supabase.from('exam_config').update({ exam_data: exams as any, updated_by: user.id } as any).eq('id', existing[0].id);
-      } else {
-        await supabase.from('exam_config').insert({ exam_data: exams as any, updated_by: user.id } as any);
-      }
+      await persistExamConfig(exams, user.id);
+      await fetchConfig();
       toast.success('Exam configuration saved! All Prep Managers will see these changes.');
     } catch (err: any) {
       toast.error(err.message || 'Failed to save');

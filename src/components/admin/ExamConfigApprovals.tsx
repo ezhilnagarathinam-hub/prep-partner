@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { CheckCircle, XCircle, Clock, Loader2, ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { persistExamConfig } from '@/lib/examConfigSync';
 
 interface Proposal {
   id: string;
@@ -58,12 +59,8 @@ export function ExamConfigApprovals({ onApproved }: Props) {
       if (error) throw error;
 
       if (status === 'approved') {
-        const { data: existing } = await supabase.from('exam_config').select('id').limit(1);
-        if (existing && existing.length > 0) {
-          await supabase.from('exam_config').update({ exam_data: p.exam_data as any, updated_by: user?.id } as any).eq('id', existing[0].id);
-        } else {
-          await supabase.from('exam_config').insert({ exam_data: p.exam_data as any, updated_by: user?.id } as any);
-        }
+        if (!user?.id) throw new Error('Admin session is no longer available');
+        await persistExamConfig(p.exam_data as any[], user.id);
         toast.success('Approved and applied to global exam config.');
         onApproved();
       } else {

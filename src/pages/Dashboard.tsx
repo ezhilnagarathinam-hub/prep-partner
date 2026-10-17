@@ -17,8 +17,10 @@ import { RemindersPanel } from '@/components/reminders/RemindersPanel';
 import { CalendarAlerts } from '@/components/dashboard/CalendarAlerts';
 import { BirthdayBanner } from '@/components/dashboard/BirthdayBanner';
 import { CalendarDueBanner } from '@/components/dashboard/CalendarDueBanner';
+import { useSharedExamConfig } from '@/hooks/useSharedExamConfig';
 
 export default function Dashboard() {
+  useSharedExamConfig();
   useSupabaseData(); // Fetch data from Supabase on mount
   const { students, tasks, monitoringEntries, removeStudent, pinnedReminders } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');

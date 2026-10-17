@@ -24,6 +24,7 @@ import { AutoScheduleDialog } from '@/components/student/AutoScheduleDialog';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
 import { ManualTestScoresPanel, ManualTestScore } from '@/components/student/ManualTestScoresPanel';
 import { WhatsAppPanel } from '@/components/student/WhatsAppPanel';
+import { useSharedExamConfig } from '@/hooks/useSharedExamConfig';
 
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
@@ -39,13 +40,14 @@ import { format, parse, parseISO } from 'date-fns';
 import { formatDateDDMMYYYY, toISODateString } from '@/lib/dateUtils';
 
 export default function StudentPortal() {
+  useSharedExamConfig();
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const ownerId = useOwnerId();
   const isImpersonating = useIsImpersonating();
   const Shell = isImpersonating ? StandaloneLayout : MainLayout;
   const { 
-    students, tasks, monitoringEntries, testResults, syllabusItems,
+    students, tasks, monitoringEntries, testResults, syllabusItems, exams,
     updateTask, removeTask
   } = useAppStore();
   
@@ -443,7 +445,7 @@ export default function StudentPortal() {
           <TestMarksChart results={combinedTestResults} />
         </div>
 
-        <SyllabusProgress items={studentSyllabus} />
+        <SyllabusProgress studentId={student.id} items={studentSyllabus} exams={exams} examIds={studentExamIds} tasks={studentTasks} />
 
         {/* Tabs */}
         <Tabs defaultValue="tasks" className="space-y-4">
@@ -472,6 +474,7 @@ export default function StudentPortal() {
             <StudentSyllabusPanel
               studentId={student.id}
               examIds={studentExamIds}
+              tasks={studentTasks}
               onExamsChange={setStudentExamIds}
             />
           </TabsContent>
