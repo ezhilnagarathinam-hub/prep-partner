@@ -22,6 +22,7 @@ import Auth from "./pages/Auth";
 import Messages from "./pages/Messages";
 import PMExamConfig from "./pages/PMExamConfig";
 import NotFound from "./pages/NotFound";
+import { SharedExamConfigSync } from "@/components/SharedExamConfigSync";
 
 const queryClient = new QueryClient();
 
@@ -32,6 +33,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <SharedExamConfigSync />
           <Routes>
             <Route path="/auth" element={<Auth />} />
             {/* Prep Manager routes */}

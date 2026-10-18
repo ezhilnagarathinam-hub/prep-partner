@@ -24,7 +24,6 @@ import { AutoScheduleDialog } from '@/components/student/AutoScheduleDialog';
 import { TestMarksChart } from '@/components/student/TestMarksChart';
 import { ManualTestScoresPanel, ManualTestScore } from '@/components/student/ManualTestScoresPanel';
 import { WhatsAppPanel } from '@/components/student/WhatsAppPanel';
-import { useSharedExamConfig } from '@/hooks/useSharedExamConfig';
 
 import { TaskForm } from '@/components/forms/TaskForm';
 import { MonitoringEntryForm } from '@/components/forms/MonitoringEntryForm';
@@ -40,7 +39,6 @@ import { format, parse, parseISO } from 'date-fns';
 import { formatDateDDMMYYYY, toISODateString } from '@/lib/dateUtils';
 
 export default function StudentPortal() {
-  useSharedExamConfig();
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const ownerId = useOwnerId();

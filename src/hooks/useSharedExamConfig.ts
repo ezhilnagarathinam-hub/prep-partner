@@ -1,10 +1,14 @@
 import { useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAppStore } from '@/stores/appStore';
+import { useAuth } from '@/hooks/useAuth';
 
 /** Keeps shared exam settings available to every page that uses the app store. */
 export function useSharedExamConfig() {
+  const { user, loading } = useAuth();
+
   useEffect(() => {
+    if (loading || !user) return;
     let active = true;
 
     const sync = async () => {
@@ -34,5 +38,5 @@ export function useSharedExamConfig() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [loading, user]);
 }

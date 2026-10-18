@@ -9,24 +9,13 @@ import { Progress } from '@/components/ui/progress';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Loader2, Layers, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { buildSyllabusUnits, getCompletionPercentage, getTasksForSyllabusUnit, isSyllabusUnitComplete, type SyllabusTaskForProgress, type SyllabusUnitForProgress } from '@/lib/syllabusProgress';
 
-interface Props { studentId: string; examIds: string[]; onExamsChange?: (ids: string[]) => void; }
-
-interface Unit {
-  key: string;            // dedupe key (subject + topic + micro, normalised)
-  subjectName: string;
-  topicName: string;
-  microName: string | null;
-  exams: string[];        // exam ids this unit belongs to
-  subjectId: string;
-  topicId: string | null;
-  microId: string | null;
-}
+interface Props { studentId: string; examIds: string[]; tasks: SyllabusTaskForProgress[]; onExamsChange?: (ids: string[]) => void; }
 
 const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
-const pct = (done: number, total: number) => (total ? Math.round((done / total) * 100) : 0);
 
-export function StudentSyllabusPanel({ studentId, examIds, onExamsChange }: Props) {
+export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange }: Props) {
   const ownerId = useOwnerId();
   const [exams, setExams] = useState<any[]>([]);
   const [completed, setCompleted] = useState<Set<string>>(new Set());
@@ -52,32 +41,11 @@ export function StudentSyllabusPanel({ studentId, examIds, onExamsChange }: Prop
   useEffect(() => { load(); }, [load]);
 
   /** Flattened, de-duplicated syllabus across every exam the student takes. */
-  const units = useMemo<Unit[]>(() => {
-    const map = new Map<string, Unit>();
-    exams.filter((e: any) => examIds.includes(e.id)).forEach((exam: any) => {
-      (exam.subjects || []).forEach((subject: any) => {
-        const topics = subject.topics || [];
-        if (topics.length === 0) return;
-        topics.forEach((topic: any) => {
-          const micros = topic.microTopics || [];
-          const rows = micros.length ? micros : [null];
-          rows.forEach((micro: any) => {
-            const key = `${norm(subject.name)}|${norm(topic.name)}|${norm(micro?.name || '')}`;
-            const existing = map.get(key);
-            if (existing) { if (!existing.exams.includes(exam.id)) existing.exams.push(exam.id); return; }
-            map.set(key, {
-              key, subjectName: subject.name, topicName: topic.name, microName: micro?.name ?? null,
-              exams: [exam.id], subjectId: subject.id, topicId: topic.id ?? null, microId: micro?.id ?? null,
-            });
-          });
-        });
-      });
-    });
-    return Array.from(map.values());
-  }, [exams, examIds]);
+  const units = useMemo<SyllabusUnitForProgress[]>(() => buildSyllabusUnits(exams, examIds), [exams, examIds]);
 
-  const isDone = (u: Unit) => completed.has(u.key);
-  const overall = pct(units.filter(isDone).length, units.length);
+  const isDone = (u: SyllabusUnitForProgress) => isSyllabusUnitComplete(u, tasks, completed.has(u.key));
+  const linkedTasks = (u: SyllabusUnitForProgress) => getTasksForSyllabusUnit(u, tasks);
+  const overall = getCompletionPercentage(units.filter(isDone).length, units.length);
 
   const perExam = examIds.map(eid => {
     const list = units.filter(u => u.exams.includes(eid));
@@ -86,25 +54,26 @@ export function StudentSyllabusPanel({ studentId, examIds, onExamsChange }: Prop
       name: exams.find((e: any) => e.id === eid)?.name || eid,
       total: list.length,
       done: list.filter(isDone).length,
-      percentage: pct(list.filter(isDone).length, list.length),
+      percentage: getCompletionPercentage(list.filter(isDone).length, list.length),
     };
   });
 
   const bySubject = useMemo(() => {
-    const map = new Map<string, Unit[]>();
+    const map = new Map<string, SyllabusUnitForProgress[]>();
     units.forEach(u => { const arr = map.get(u.subjectName) || []; arr.push(u); map.set(u.subjectName, arr); });
     return Array.from(map.entries());
   }, [units]);
 
-  const toggle = async (u: Unit, value: boolean) => {
+  const toggle = async (u: SyllabusUnitForProgress, value: boolean) => {
     if (!ownerId) return;
     setSaving(u.key);
     try {
       // A shared topic counts once — mark it for every exam that contains it.
-      const { data: rows } = await supabase
+      const { data: rows, error: readError } = await supabase
         .from('student_syllabus_progress')
         .select('id,exam_id,subject_name,topic_name,micro_topic_name')
         .eq('student_id', studentId);
+      if (readError) throw readError;
       const matches = (rows || []).filter((r: any) =>
         `${norm(r.subject_name || '')}|${norm(r.topic_name || '')}|${norm(r.micro_topic_name || '')}` === u.key);
 
@@ -171,7 +140,7 @@ export function StudentSyllabusPanel({ studentId, examIds, onExamsChange }: Prop
           <div>
             <div className="mb-1 flex items-center justify-between text-sm">
               <span className="font-medium">Overall completion (overlapping topics counted once)</span>
-              <span className="font-semibold text-primary">{overall}%</span>
+                  <span className="font-semibold text-primary">{overall}%</span>
             </div>
             <Progress value={overall} />
             <p className="mt-1 text-xs text-muted-foreground">{units.filter(isDone).length} of {units.length} topics completed</p>
@@ -200,7 +169,7 @@ export function StudentSyllabusPanel({ studentId, examIds, onExamsChange }: Prop
       ) : (
         <Accordion type="multiple" className="space-y-2">
           {bySubject.map(([subject, list]) => {
-            const p = pct(list.filter(isDone).length, list.length);
+                    const p = getCompletionPercentage(list.filter(isDone).length, list.length);
             return (
               <AccordionItem key={subject} value={subject} className="rounded-lg border px-3">
                 <AccordionTrigger className="hover:no-underline">
@@ -210,23 +179,31 @@ export function StudentSyllabusPanel({ studentId, examIds, onExamsChange }: Prop
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-1 pb-3">
-                  {list.map(u => (
-                    <label key={u.key} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50">
-                      <Checkbox
-                        checked={isDone(u)}
-                        disabled={saving === u.key}
-                        onCheckedChange={(c) => toggle(u, !!c)}
-                      />
-                      <span className={isDone(u) ? 'text-muted-foreground line-through' : ''}>
-                        {u.topicName}{u.microName ? ` › ${u.microName}` : ''}
-                      </span>
-                      {u.exams.length > 1 && (
-                        <Badge variant="secondary" className="ml-auto text-[10px]">
-                          shared: {u.exams.map(id => exams.find((e: any) => e.id === id)?.name || id).join(' + ')}
-                        </Badge>
-                      )}
-                    </label>
-                  ))}
+                    {list.map(u => {
+                      const matchingTasks = linkedTasks(u);
+                      return (
+                        <label key={u.key} className="flex flex-wrap items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50">
+                          <Checkbox
+                            checked={isDone(u)}
+                            disabled={saving === u.key || matchingTasks.length > 0}
+                            onCheckedChange={(c) => toggle(u, !!c)}
+                          />
+                          <span className={isDone(u) ? 'text-muted-foreground line-through' : ''}>
+                            {u.topicName}{u.microName ? ` › ${u.microName}` : ''}
+                          </span>
+                          {matchingTasks.length > 0 && (
+                            <Badge variant={isDone(u) ? 'default' : 'outline'} className="ml-auto text-[10px]">
+                              {matchingTasks.filter(task => task.status === 'completed').length}/{matchingTasks.length} tasks
+                            </Badge>
+                          )}
+                          {u.exams.length > 1 && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              shared: {u.exams.map(id => exams.find((e: any) => e.id === id)?.name || id).join(' + ')}
+                            </Badge>
+                          )}
+                        </label>
+                      );
+                    })}
                 </AccordionContent>
               </AccordionItem>
             );
