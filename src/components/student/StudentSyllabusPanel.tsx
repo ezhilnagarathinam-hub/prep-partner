@@ -64,7 +64,7 @@ export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange 
     return Array.from(map.entries());
   }, [units]);
 
-  const toggle = async (u: Unit, value: boolean) => {
+  const toggle = async (u: SyllabusUnitForProgress, value: boolean) => {
     if (!ownerId) return;
     setSaving(u.key);
     try {
