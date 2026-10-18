@@ -9,21 +9,9 @@ import { Progress } from '@/components/ui/progress';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Loader2, Layers, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { getCompletionPercentage, getTasksForSyllabusUnit, isSyllabusUnitComplete, type SyllabusTaskForProgress } from '@/lib/syllabusProgress';
+import { buildSyllabusUnits, getCompletionPercentage, getTasksForSyllabusUnit, isSyllabusUnitComplete, type SyllabusTaskForProgress, type SyllabusUnitForProgress } from '@/lib/syllabusProgress';
 
 interface Props { studentId: string; examIds: string[]; tasks: SyllabusTaskForProgress[]; onExamsChange?: (ids: string[]) => void; }
-
-interface Unit {
-  key: string;            // dedupe key (subject + topic + micro, normalised)
-  subjectName: string;
-  topicName: string;
-  microName: string | null;
-  exams: string[];        // exam ids this unit belongs to
-  subjectId: string;
-  topicId: string | null;
-  microId: string | null;
-  references: { examId: string; subjectId: string; topicId: string; microId: string | null }[];
-}
 
 const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -53,33 +41,10 @@ export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange 
   useEffect(() => { load(); }, [load]);
 
   /** Flattened, de-duplicated syllabus across every exam the student takes. */
-  const units = useMemo<Unit[]>(() => {
-    const map = new Map<string, Unit>();
-    exams.filter((e: any) => examIds.includes(e.id)).forEach((exam: any) => {
-      (exam.subjects || []).forEach((subject: any) => {
-        const topics = subject.topics || [];
-        if (topics.length === 0) return;
-        topics.forEach((topic: any) => {
-          const micros = topic.microTopics || [];
-          const rows = micros.length ? micros : [null];
-          rows.forEach((micro: any) => {
-            const key = `${norm(subject.name)}|${norm(topic.name)}|${norm(micro?.name || '')}`;
-            const existing = map.get(key);
-            if (existing) { if (!existing.exams.includes(exam.id)) existing.exams.push(exam.id); return; }
-            map.set(key, {
-              key, subjectName: subject.name, topicName: topic.name, microName: micro?.name ?? null,
-            exams: [exam.id], subjectId: subject.id, topicId: topic.id ?? null, microId: micro?.id ?? null,
-            references: [{ examId: exam.id, subjectId: subject.id, topicId: topic.id, microId: micro?.id ?? null }],
-            });
-          });
-        });
-      });
-    });
-    return Array.from(map.values());
-  }, [exams, examIds]);
+  const units = useMemo<SyllabusUnitForProgress[]>(() => buildSyllabusUnits(exams, examIds), [exams, examIds]);
 
-  const isDone = (u: Unit) => isSyllabusUnitComplete(u, tasks, completed.has(u.key));
-  const linkedTasks = (u: Unit) => getTasksForSyllabusUnit(u, tasks);
+  const isDone = (u: SyllabusUnitForProgress) => isSyllabusUnitComplete(u, tasks, completed.has(u.key));
+  const linkedTasks = (u: SyllabusUnitForProgress) => getTasksForSyllabusUnit(u, tasks);
   const overall = getCompletionPercentage(units.filter(isDone).length, units.length);
 
   const perExam = examIds.map(eid => {
@@ -94,7 +59,7 @@ export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange 
   });
 
   const bySubject = useMemo(() => {
-    const map = new Map<string, Unit[]>();
+    const map = new Map<string, SyllabusUnitForProgress[]>();
     units.forEach(u => { const arr = map.get(u.subjectName) || []; arr.push(u); map.set(u.subjectName, arr); });
     return Array.from(map.entries());
   }, [units]);
