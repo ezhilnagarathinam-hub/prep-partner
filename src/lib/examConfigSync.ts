@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
  * Returns 'saved' | 'proposed'.
  */
 export async function persistExamConfig(exams: any[], userId: string): Promise<'saved' | 'proposed'> {
-  const { data: roles } = await supabase
+  const { data: roles, error: rolesError } = await supabase
     .from('user_roles')
     .select('role')
     .eq('user_id', userId);

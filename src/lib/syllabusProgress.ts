@@ -6,6 +6,10 @@ export interface SyllabusReference {
 }
 
 export interface SyllabusUnitForProgress {
+  key?: string;
+  subjectName?: string;
+  topicName?: string;
+  microName?: string | null;
   references: SyllabusReference[];
 }
 
@@ -24,7 +28,7 @@ export function getTasksForSyllabusUnit<T extends SyllabusTaskForProgress>(
   return tasks.filter((task) => unit.references.some((reference) => {
     if (task.subjectId !== reference.subjectId || task.topicId !== reference.topicId) return false;
     if (task.examId && task.examId !== reference.examId) return false;
-    if (reference.microId) return task.microTopicId === reference.microId;
+    if (reference.microId) return !task.microTopicId || task.microTopicId === reference.microId;
     return !task.microTopicId;
   }));
 }
