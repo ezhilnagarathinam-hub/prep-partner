@@ -196,13 +196,13 @@ export default function StudentPortal() {
 
   const handleStatusChange = async (taskId: string, status: string) => {
     try {
-      const updateData: any = { status };
-      if (status === 'completed') updateData.completed_at = new Date().toISOString();
+      const completedAt = status === 'completed' ? new Date().toISOString() : null;
+      const updateData: any = { status, completed_at: completedAt };
       const { error } = await supabase.from('tasks').update(updateData).eq('id', taskId);
       if (error) throw error;
       updateTask(taskId, { 
         status: status as 'pending' | 'in-progress' | 'completed' | 'overdue',
-        completedAt: status === 'completed' ? new Date().toISOString() : undefined
+        completedAt: completedAt || undefined
       });
       toast.success('Task status updated');
     } catch (err: any) {
@@ -443,7 +443,7 @@ export default function StudentPortal() {
           <TestMarksChart results={combinedTestResults} />
         </div>
 
-        <SyllabusProgress studentId={student.id} items={studentSyllabus} exams={exams} examIds={studentExamIds} tasks={studentTasks} />
+        <SyllabusProgress studentId={student.id} exams={exams} examIds={studentExamIds} tasks={studentTasks} />
 
         {/* Tabs */}
         <Tabs defaultValue="tasks" className="space-y-4">
@@ -471,6 +471,7 @@ export default function StudentPortal() {
           <TabsContent value="syllabus">
             <StudentSyllabusPanel
               studentId={student.id}
+              exams={exams}
               examIds={studentExamIds}
               tasks={studentTasks}
               onExamsChange={setStudentExamIds}

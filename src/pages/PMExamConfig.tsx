@@ -50,7 +50,7 @@ export default function PMExamConfig() {
     if (!user) return;
     setLoading(true);
     const [{ data: cfg }, { data: props }] = await Promise.all([
-      supabase.from('exam_config').select('*').order('created_at', { ascending: false }).limit(1),
+      supabase.from('exam_config').select('*').order('updated_at', { ascending: false }).limit(1),
       supabase.from('exam_config_proposals').select('*').eq('proposed_by', user.id).order('created_at', { ascending: false }),
     ]);
     if (cfg && cfg.length > 0) setApproved(((cfg[0] as any).exam_data || []) as Exam[]);
@@ -61,12 +61,13 @@ export default function PMExamConfig() {
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   useEffect(() => {
+    if (!user) return;
     const channel = supabase
       .channel(`pm-shared-exam-config-${user?.id || 'guest'}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_config' }, fetchAll)
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [fetchAll, user?.id]);
+  }, [fetchAll, user]);
 
   const exams = draft ?? approved;
   const editing = draft !== null;

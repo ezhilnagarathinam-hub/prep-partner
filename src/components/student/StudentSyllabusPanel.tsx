@@ -11,13 +11,12 @@ import { Loader2, Layers, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildSyllabusUnits, getCompletionPercentage, getTasksForSyllabusUnit, isSyllabusUnitComplete, type SyllabusTaskForProgress, type SyllabusUnitForProgress } from '@/lib/syllabusProgress';
 
-interface Props { studentId: string; examIds: string[]; tasks: SyllabusTaskForProgress[]; onExamsChange?: (ids: string[]) => void; }
+interface Props { studentId: string; exams: any[]; examIds: string[]; tasks: SyllabusTaskForProgress[]; onExamsChange?: (ids: string[]) => void; }
 
 const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
 
-export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange }: Props) {
+export function StudentSyllabusPanel({ studentId, exams, examIds, tasks, onExamsChange }: Props) {
   const ownerId = useOwnerId();
-  const [exams, setExams] = useState<any[]>([]);
   const [completed, setCompleted] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -25,11 +24,9 @@ export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange 
   const load = useCallback(async () => {
     if (!studentId) return;
     setLoading(true);
-    const [{ data: cfg }, { data: progress }] = await Promise.all([
-      supabase.from('exam_config').select('exam_data').order('updated_at', { ascending: false }).limit(1),
-      supabase.from('student_syllabus_progress').select('*').eq('student_id', studentId),
-    ]);
-    setExams(((cfg?.[0] as any)?.exam_data as any[]) || []);
+    const { data: progress, error: progressError } = await supabase
+      .from('student_syllabus_progress').select('*').eq('student_id', studentId);
+    if (progressError) toast.error(progressError.message || 'Could not load syllabus progress');
     const done = new Set<string>();
     (progress || []).forEach((p: any) => {
       if (p.is_completed) done.add(`${norm(p.subject_name || '')}|${norm(p.topic_name || '')}|${norm(p.micro_topic_name || '')}`);
@@ -78,11 +75,12 @@ export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange 
         `${norm(r.subject_name || '')}|${norm(r.topic_name || '')}|${norm(r.micro_topic_name || '')}` === u.key);
 
       if (matches.length) {
-        await supabase.from('student_syllabus_progress')
+        const { error } = await supabase.from('student_syllabus_progress')
           .update({ is_completed: value, completed_at: value ? new Date().toISOString() : null } as any)
           .in('id', matches.map((m: any) => m.id));
+        if (error) throw error;
       } else {
-        await supabase.from('student_syllabus_progress').insert(
+        const { error } = await supabase.from('student_syllabus_progress').insert(
           u.exams.map(examId => ({
             student_id: studentId, user_id: ownerId, exam_id: examId,
             subject_id: u.subjectId, subject_name: u.subjectName,
@@ -91,6 +89,7 @@ export function StudentSyllabusPanel({ studentId, examIds, tasks, onExamsChange 
             is_completed: value, completed_at: value ? new Date().toISOString() : null,
           })) as any,
         );
+        if (error) throw error;
       }
       setCompleted(prev => {
         const next = new Set(prev);

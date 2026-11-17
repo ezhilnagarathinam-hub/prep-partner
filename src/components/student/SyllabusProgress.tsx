@@ -1,15 +1,37 @@
 import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from 'recharts';
 import { Exam, Task } from '@/types';
 import { buildSyllabusUnits, getCompletionPercentage, isSyllabusUnitComplete } from '@/lib/syllabusProgress';
+import { supabase } from '@/integrations/supabase/client';
 
 interface SyllabusProgressProps {
+  studentId: string;
   exams: Exam[];
   examIds: string[];
   tasks: Task[];
 }
 
-export function SyllabusProgress({ exams, examIds, tasks }: SyllabusProgressProps) {
+export function SyllabusProgress({ studentId, exams, examIds, tasks }: SyllabusProgressProps) {
+  const [manuallyCompleted, setManuallyCompleted] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const { data, error } = await supabase.from('student_syllabus_progress')
+        .select('subject_name,topic_name,micro_topic_name,is_completed')
+        .eq('student_id', studentId);
+      if (error) {
+        console.error('Could not load saved syllabus completion:', error.message);
+        return;
+      }
+      if (!active) return;
+      setManuallyCompleted(new Set((data || []).filter((row) => row.is_completed).map((row) =>
+        `${(row.subject_name || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${(row.topic_name || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${(row.micro_topic_name || '').trim().toLowerCase().replace(/\s+/g, ' ')}`
+      )));
+    };
+    void load();
+    return () => { active = false; };
+  }, [studentId]);
   const units = useMemo(() => buildSyllabusUnits(exams, examIds), [exams, examIds]);
   const data = useMemo(() => {
     const subjects = new Map<string, typeof units>();
@@ -21,13 +43,13 @@ export function SyllabusProgress({ exams, examIds, tasks }: SyllabusProgressProp
     return Array.from(subjects, ([subject, subjectUnits]) => ({
       subject,
       completion: getCompletionPercentage(
-        subjectUnits.filter((unit) => isSyllabusUnitComplete(unit, tasks, false)).length,
+        subjectUnits.filter((unit) => isSyllabusUnitComplete(unit, tasks, manuallyCompleted.has(unit.key))).length,
         subjectUnits.length,
       ),
     }));
-  }, [tasks, units]);
+  }, [manuallyCompleted, tasks, units]);
   const overallCompletion = getCompletionPercentage(
-    units.filter((unit) => isSyllabusUnitComplete(unit, tasks, false)).length,
+    units.filter((unit) => isSyllabusUnitComplete(unit, tasks, manuallyCompleted.has(unit.key))).length,
     units.length,
   );
 

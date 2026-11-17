@@ -31,4 +31,15 @@ describe('syllabus completion from tasks', () => {
     expect(getTasksForSyllabusUnit(unit, [task])).toHaveLength(0);
     expect(isSyllabusUnitComplete(unit, [task], false)).toBe(false);
   });
+
+  test('a shared unit is counted once and task links from either selected exam can complete it', () => {
+    const shared = buildSyllabusUnits([
+      ...exams,
+      { id: 'exam-b', subjects: [{ id: 'subject-b', name: 'Science', topics: [{ id: 'topic-b', name: 'Matter', microTopics: [{ id: 'micro-c', name: 'States' }] }] }] },
+    ], ['exam-a', 'exam-b']);
+    expect(shared).toHaveLength(2);
+    const states = shared.find((unit) => unit.microName === 'States');
+    expect(states?.exams).toEqual(['exam-a', 'exam-b']);
+    expect(isSyllabusUnitComplete(states!, [{ status: 'completed', examId: 'exam-b', subjectId: 'subject-b', topicId: 'topic-b', microTopicId: 'micro-c' }], false)).toBe(true);
+  });
 });
