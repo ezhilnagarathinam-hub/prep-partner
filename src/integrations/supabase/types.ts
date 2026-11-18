@@ -1219,6 +1219,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_chat_contacts: {
+        Args: never
+        Returns: {
+          contact_email: string
+          contact_name: string
+          contact_role: Database["public"]["Enums"]["app_role"]
+          profile_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "preparation_manager" | "exam_editor"

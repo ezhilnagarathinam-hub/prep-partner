@@ -1,0 +1,1 @@
+CREATE POLICY "Anonymous can view via token" ON public.test_assignments FOR SELECT TO anon USING (access_token IS NOT NULL);

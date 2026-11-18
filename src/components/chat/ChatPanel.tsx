@@ -18,7 +18,7 @@ interface ChatMessage {
   id: string; sender_id: string; recipient_id: string; message: string; created_at: string; is_read: boolean | null;
   attachment_path?: string | null; attachment_type?: string | null; attachment_name?: string | null;
 }
-interface Contact { id: string; name: string; isAdmin: boolean; unread: number; }
+interface Contact { id: string; name: string; role: 'admin' | 'preparation_manager' | 'exam_editor'; isAdmin: boolean; unread: number; }
 
 export function ChatPanel() {
   const { user } = useAuth();
@@ -47,20 +47,29 @@ export function ChatPanel() {
   const loadContacts = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    const [{ data: roles }, { data: profiles }] = await Promise.all([
-      supabase.from('user_roles').select('user_id,role'),
-      supabase.from('profiles').select('id,full_name,email'),
-    ]);
-    const profMap = new Map<string, any>();
-    (profiles || []).forEach((p: any) => profMap.set(p.id, p));
-    const list: Contact[] = (roles || [])
-      .filter((r: any) => r.user_id !== user.id)
-      .map((r: any) => ({
-        id: r.user_id,
-        name: profMap.get(r.user_id)?.full_name || profMap.get(r.user_id)?.email || 'User',
-        isAdmin: r.role === 'admin',
+    const { data: contactRows, error: contactError } = await (supabase as any).rpc('list_chat_contacts');
+    if (contactError) {
+      console.error('Could not load chat contacts:', contactError.message);
+      setContacts([]);
+      setLoading(false);
+      return;
+    }
+    const contactsById = new Map<string, Contact>();
+    (contactRows || [])
+      .filter((row: any) => row.profile_id !== user.id)
+      .forEach((row: any) => {
+        const contact: Contact = {
+        id: row.profile_id,
+        name: row.contact_name || row.contact_email || 'User',
+        role: row.contact_role,
+        isAdmin: row.contact_role === 'admin',
         unread: 0,
-      }));
+        };
+        const existing = contactsById.get(contact.id);
+        const roleRank = { admin: 3, exam_editor: 2, preparation_manager: 1 };
+        if (!existing || roleRank[contact.role] > roleRank[existing.role]) contactsById.set(contact.id, contact);
+      });
+    const list = Array.from(contactsById.values());
     const seen = new Set<string>();
     const uniq = list.filter(c => { if (seen.has(c.id)) return false; seen.add(c.id); return true; });
 
@@ -166,7 +175,7 @@ export function ChatPanel() {
                     {c.isAdmin ? <Shield className="h-4 w-4 text-primary shrink-0" /> : <User className="h-4 w-4 text-muted-foreground shrink-0" />}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{c.name}</p>
-                      <p className="text-[10px] text-muted-foreground">{c.isAdmin ? 'Admin' : 'Prep Manager'}</p>
+                      <p className="text-[10px] text-muted-foreground">{c.role === 'admin' ? 'Admin' : c.role === 'exam_editor' ? 'Exam Editor' : 'Prep Manager'}</p>
                     </div>
                     {c.unread > 0 && <Badge className="h-5 min-w-[20px] px-1 text-[10px]">{c.unread}</Badge>}
                   </button>
@@ -183,7 +192,7 @@ export function ChatPanel() {
                 <div className="border-b px-4 py-3 flex items-center gap-2">
                   {activeContact.isAdmin ? <Shield className="h-4 w-4 text-primary" /> : <User className="h-4 w-4" />}
                   <h3 className="font-semibold text-sm">{activeContact.name}</h3>
-                  <Badge variant="outline" className="text-[10px]">{activeContact.isAdmin ? 'Admin' : 'Prep Manager'}</Badge>
+                  <Badge variant="outline" className="text-[10px]">{activeContact.role === 'admin' ? 'Admin' : activeContact.role === 'exam_editor' ? 'Exam Editor' : 'Prep Manager'}</Badge>
                 </div>
                 <ScrollArea className="flex-1 p-4">
                   <div className="space-y-3">

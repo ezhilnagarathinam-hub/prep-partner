@@ -8,6 +8,48 @@
       "when": 1792222057826,
       "tag": "0000_centralize_shared_exam_config_and_protect_chat_history",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795020988984,
+      "tag": "0001_restrict_selected_records_and_file_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795021137948,
+      "tag": "0002_preserve_token_linked_test_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795021170984,
+      "tag": "0003_remove_unvalidated_public_test_link_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795021224823,
+      "tag": "0004_scope_chat_directory_and_admin_task_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795021270218,
+      "tag": "0005_restore_existing_public_test_link_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795021293287,
+      "tag": "0006_remove_anonymous_test_response_access",
+      "breakpoints": true
     }
   ]
 }

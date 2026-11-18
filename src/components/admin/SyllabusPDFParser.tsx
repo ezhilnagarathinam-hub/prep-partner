@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, Sparkles, Upload, ClipboardPaste } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Props {
   existingExams?: { id: string; name: string; subjects: any[] }[];
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function SyllabusPDFParser({ onImport, existingExams = [] }: Props) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [pastedText, setPastedText] = useState("");
@@ -32,7 +34,8 @@ export function SyllabusPDFParser({ onImport, existingExams = [] }: Props) {
     try {
       let body: any = { examName };
       if (mode === "pdf" && file) {
-        const path = `syllabus/${Date.now()}-${file.name}`;
+        if (!user) throw new Error("Please sign in to upload the syllabus PDF");
+        const path = `${user.id}/syllabus/${Date.now()}-${file.name}`;
         const { error: upErr } = await supabase.storage.from("pdf_uploads").upload(path, file);
         if (upErr) throw upErr;
         body.filePath = path;

@@ -8,6 +8,7 @@ import { Upload, FileText, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useOwnerId } from '@/hooks/useOwnerId';
 
 interface PDFUploadDialogProps {
   open: boolean;
@@ -21,6 +22,7 @@ const MAX_BASE64_SIZE = 500000; // 500KB for direct base64, larger files use sto
 export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PDFUploadDialogProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const ownerId = useOwnerId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [uploadType, setUploadType] = useState<string>('question_paper');
@@ -102,7 +104,7 @@ export function PDFUploadDialog({ open, onOpenChange, onQuestionsExtracted }: PD
         setProgressText('Uploading to storage...');
         
         // Upload to Supabase storage
-        const filePath = `${user.id}/${Date.now()}_${selectedFile.name}`;
+        const filePath = `${ownerId || user.id}/${Date.now()}_${selectedFile.name}`;
         const { error: uploadError } = await supabase
           .storage
           .from('pdf_uploads')

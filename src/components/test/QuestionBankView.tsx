@@ -26,6 +26,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { QuestionEditDialog } from './QuestionEditDialog';
+import { useRoles } from '@/hooks/useRoles';
 
 interface QuestionBankItem {
   id: string;
@@ -54,6 +55,8 @@ interface QuestionBankViewProps {
 
 export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = false }: QuestionBankViewProps) {
   const { toast } = useToast();
+  const { isAdmin, isExamEditor } = useRoles();
+  const canManageQuestions = isAdmin || isExamEditor;
   const [questions, setQuestions] = useState<QuestionBankItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -304,7 +307,7 @@ export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = 
             </div>
 
             <div className="flex items-center gap-2">
-              {question.approval_status === 'pending' && (
+              {canManageQuestions && question.approval_status === 'pending' && (
                 <>
                   <Button size="sm" variant="default" onClick={() => handleApprove(question.id)}>
                     <CheckCircle className="h-3 w-3 mr-1" /> Approve
@@ -314,7 +317,7 @@ export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = 
                   </Button>
                 </>
               )}
-              {!question.topic && (
+              {canManageQuestions && !question.topic && (
                 <Button 
                   size="sm" 
                   variant="outline" 
@@ -325,12 +328,16 @@ export function QuestionBankView({ testMode, onSelectQuestions, selectionMode = 
                   {suggestingTopic === question.id ? 'Suggesting...' : 'Suggest Topic'}
                 </Button>
               )}
-              <Button size="sm" variant="ghost" onClick={() => setEditingQuestion(question)}>
-                <Edit className="h-3 w-3" />
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => handleDelete(question.id)}>
-                <Trash2 className="h-3 w-3 text-destructive" />
-              </Button>
+              {canManageQuestions && (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => setEditingQuestion(question)}>
+                    <Edit className="h-3 w-3" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => handleDelete(question.id)}>
+                    <Trash2 className="h-3 w-3 text-destructive" />
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </div>

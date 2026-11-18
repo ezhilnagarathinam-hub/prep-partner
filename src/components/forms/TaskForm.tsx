@@ -137,7 +137,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
       toast.error('File must be under 20MB');
       return;
     }
-    const filePath = `${crypto.randomUUID()}-${file.name}`;
+    const filePath = `${ownerId || user?.id}/${crypto.randomUUID()}-${file.name}`;
     toast.loading('Uploading image...', { id: 'img-upload' });
     const { data, error } = await supabase.storage
       .from('task-references')
@@ -557,7 +557,7 @@ export function TaskForm({ studentId, onSuccess, editTask }: TaskFormProps) {
                         toast.error('File must be under 20MB');
                         return;
                       }
-                      const filePath = `${crypto.randomUUID()}-${file.name}`;
+                      const filePath = `${ownerId || user?.id}/${crypto.randomUUID()}-${file.name}`;
                       toast.loading('Uploading file...', { id: 'file-upload' });
                       const { data, error } = await supabase.storage
                         .from('task-references')

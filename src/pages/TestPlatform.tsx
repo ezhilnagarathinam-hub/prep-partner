@@ -34,8 +34,10 @@ import { Test } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function TestPlatform() {
+  const { user } = useAuth();
   const { tests, testAssignments, testAttempts, releaseAnswerKey, sendAnswerKeyToAssignment, removeTest } = useAppStore();
   const { toast } = useToast();
   
@@ -93,7 +95,8 @@ export default function TestPlatform() {
         explanation: q.explanation,
         marks: q.marks || 1,
         source: 'pdf_upload',
-        approval_status: 'pending' as const
+        approval_status: 'pending' as const,
+        created_by: user?.id,
       }));
 
       const { error } = await supabase
