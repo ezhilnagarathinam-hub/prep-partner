@@ -50,6 +50,13 @@
       "when": 1795021293287,
       "tag": "0006_remove_anonymous_test_response_access",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795021804380,
+      "tag": "0007_remove_public_test_assignment_lookup",
+      "breakpoints": true
     }
   ]
 }
