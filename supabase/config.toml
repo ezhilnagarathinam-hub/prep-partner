@@ -20,6 +20,3 @@ verify_jwt = false
 
 [functions.admin-manage-ppm]
 verify_jwt = false
-
-[functions.provision-launch-admin]
-verify_jwt = true
