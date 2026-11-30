@@ -177,7 +177,7 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-3">
                 <div className="rounded-lg bg-primary/10 p-2"><Users className="h-5 w-5 text-primary" /></div>
                 <div>
-                  <p className="text-2xl font-bold">{totalStudents}</p>
+                  <p className="font-mono text-2xl font-semibold tabular-nums">{totalStudents}</p>
                   <p className="text-sm text-muted-foreground">Total Students</p>
                 </div>
               </div>
@@ -186,9 +186,9 @@ export default function AdminDashboard() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-green-500/10 p-2"><UserCheck className="h-5 w-5 text-green-500" /></div>
+                <div className="rounded-lg bg-success/10 p-2"><UserCheck className="h-5 w-5 text-success" /></div>
                 <div>
-                  <p className="text-2xl font-bold">{ppms.length}</p>
+                  <p className="font-mono text-2xl font-semibold tabular-nums">{ppms.length}</p>
                   <p className="text-sm text-muted-foreground">Prep Managers</p>
                 </div>
               </div>
@@ -197,9 +197,9 @@ export default function AdminDashboard() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-yellow-500/10 p-2"><Clock className="h-5 w-5 text-yellow-500" /></div>
+                <div className="rounded-lg bg-warning/10 p-2"><Clock className="h-5 w-5 text-warning" /></div>
                 <div>
-                  <p className="text-2xl font-bold">{ppms.reduce((s, p) => s + p.pendingTasks, 0)}</p>
+                  <p className="font-mono text-2xl font-semibold tabular-nums">{ppms.reduce((s, p) => s + p.pendingTasks, 0)}</p>
                   <p className="text-sm text-muted-foreground">Total Pending</p>
                 </div>
               </div>
@@ -210,7 +210,7 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-3">
                 <div className="rounded-lg bg-destructive/10 p-2"><AlertTriangle className="h-5 w-5 text-destructive" /></div>
                 <div>
-                  <p className="text-2xl font-bold">{ppms.reduce((s, p) => s + p.noWorkDays, 0)}</p>
+                  <p className="font-mono text-2xl font-semibold tabular-nums">{ppms.reduce((s, p) => s + p.noWorkDays, 0)}</p>
                   <p className="text-sm text-muted-foreground">No-Work Days (7d)</p>
                 </div>
               </div>
@@ -239,15 +239,15 @@ export default function AdminDashboard() {
                   <CardContent>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div>
-                        <p className="text-lg font-bold text-yellow-500">{ppm.pendingTasks}</p>
+                        <p className="font-mono text-lg font-semibold tabular-nums text-warning">{ppm.pendingTasks}</p>
                         <p className="text-xs text-muted-foreground">Pending</p>
                       </div>
                       <div>
-                        <p className="text-lg font-bold text-green-500">{ppm.completedTasks}</p>
+                        <p className="font-mono text-lg font-semibold tabular-nums text-success">{ppm.completedTasks}</p>
                         <p className="text-xs text-muted-foreground">Completed</p>
                       </div>
                       <div>
-                        <p className="text-lg font-bold text-destructive">{ppm.noWorkDays}</p>
+                        <p className="font-mono text-lg font-semibold tabular-nums text-destructive">{ppm.noWorkDays}</p>
                         <p className="text-xs text-muted-foreground">No-Work</p>
                       </div>
                     </div>

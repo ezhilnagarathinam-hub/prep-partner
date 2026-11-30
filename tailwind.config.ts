@@ -14,8 +14,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
+        sans: ['DM Sans', 'system-ui', 'sans-serif'],
+        display: ['Manrope', 'system-ui', 'sans-serif'],
+        mono: ['IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -42,6 +43,10 @@ export default {
         warning: {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
+        },
+        info: {
+          DEFAULT: "hsl(var(--info))",
+          foreground: "hsl(var(--info-foreground))",
         },
         muted: {
           DEFAULT: "hsl(var(--muted))",
@@ -95,8 +100,9 @@ export default {
         shimmer: "shimmer 2s linear infinite",
       },
       boxShadow: {
-        glow: "0 0 40px hsl(252 85% 60% / 0.2)",
-        "glow-lg": "0 0 60px hsl(252 85% 60% / 0.3)",
+        card: "var(--shadow-card)",
+        glow: "var(--shadow-glow)",
+        "glow-lg": "var(--shadow-lg)",
       },
     },
   },

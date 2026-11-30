@@ -128,8 +128,8 @@ export default function Auth() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
-      <Card className="w-full max-w-md border-border/50 bg-card/80 backdrop-blur">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
+      <Card className="w-full max-w-md border-border/70 bg-card shadow-card">
         <CardHeader className="space-y-1 text-center">
           {/* Portal Toggle */}
           <div className="flex justify-center gap-2 mb-4">
@@ -153,8 +153,7 @@ export default function Auth() {
             </Button>
           </div>
 
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl" 
-            style={{ backgroundColor: portalType === 'admin' ? 'hsl(var(--destructive) / 0.1)' : 'hsl(var(--primary) / 0.1)' }}>
+          <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl ${portalType === 'admin' ? 'bg-destructive/10' : 'bg-primary/10'}`}>
             {portalType === 'admin' 
               ? <Shield className="h-8 w-8 text-destructive" />
               : <GraduationCap className="h-8 w-8 text-primary" />
