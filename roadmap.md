@@ -7,3 +7,4 @@
 - [x] Calculate syllabus completion from completed syllabus-linked tasks and saved manual completion marks.
 - [x] Add starter syllabi for TNPSC Groups 1, 2, 4, and UPSC to the shared exam configuration.
 - [x] Preserve all existing configuration while adding official-syllabus-based starter content for TNPSC Groups 1, 2, 4, and UPSC CSE.
+- [ ] Refresh the site’s visual style to match the user’s uploaded reference image, with modern presentation.
